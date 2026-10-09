@@ -1,0 +1,15 @@
+/home/aybouatr/DVLD/backend/DVLD.Business/bin/Debug/net8.0/DVLD.Business.deps.json
+/home/aybouatr/DVLD/backend/DVLD.Business/bin/Debug/net8.0/DVLD.Business.dll
+/home/aybouatr/DVLD/backend/DVLD.Business/bin/Debug/net8.0/DVLD.Business.pdb
+/home/aybouatr/DVLD/backend/DVLD.Business/bin/Debug/net8.0/DVLD.Data.dll
+/home/aybouatr/DVLD/backend/DVLD.Business/bin/Debug/net8.0/DVLD.Data.pdb
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.csproj.AssemblyReference.cache
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.GeneratedMSBuildEditorConfig.editorconfig
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.AssemblyInfoInputs.cache
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.AssemblyInfo.cs
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.csproj.CoreCompileInputs.cache
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Bus.13D8A0EC.Up2Date
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.dll
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/refint/DVLD.Business.dll
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.pdb
+/home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/ref/DVLD.Business.dll

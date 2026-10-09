@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DVLD</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #eef2f5; color: #17202a; }
+    main { width: min(680px, calc(100% - 40px)); padding: 40px; background: white; border: 1px solid #d5dde3; border-radius: 12px; box-shadow: 0 12px 32px #17202a18; }
+    h1 { margin-top: 0; letter-spacing: .08em; }
+    a { color: #176b87; }
+    .status { display: inline-flex; gap: 8px; align-items: center; color: #287d4b; font-weight: 600; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>DVLD</h1>
+    <p class="status"><span class="dot"></span>Frontend container is running</p>
+    <p>Backend API: <a href="http://localhost:8080/swagger" target="_blank" rel="noreferrer">open Swagger</a></p>
+  </main>
+</body>
+</html>
