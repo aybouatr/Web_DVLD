@@ -13,3 +13,6 @@
 /home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/refint/DVLD.Business.dll
 /home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.pdb
 /home/aybouatr/DVLD/backend/DVLD.Business/obj/Debug/net8.0/ref/DVLD.Business.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/obj/Debug/net8.0/refint/DVLD.Business.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/obj/Debug/net8.0/DVLD.Business.pdb

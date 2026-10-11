@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.API/DVLD.API.csproj": {}
+    "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/DVLD.API.csproj": {}
   },
   "projects": {
-    "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.API/DVLD.API.csproj": {
+    "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/DVLD.API.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.API/DVLD.API.csproj",
+        "projectUniqueName": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/DVLD.API.csproj",
         "projectName": "DVLD.API",
-        "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.API/DVLD.API.csproj",
+        "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/DVLD.API.csproj",
         "packagesPath": "/home/aybouatr/.nuget/packages/",
-        "outputPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.API/obj/",
+        "outputPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/aybouatr/.nuget/NuGet/NuGet.Config"
@@ -26,11 +26,11 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/DVLD.Business.csproj": {
-                "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/DVLD.Business.csproj"
+              "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/DVLD.Business.csproj": {
+                "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/DVLD.Business.csproj"
               },
-              "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
-                "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj"
+              "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
+                "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj"
               }
             }
           }
@@ -78,14 +78,14 @@
         }
       }
     },
-    "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/DVLD.Business.csproj": {
+    "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/DVLD.Business.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/DVLD.Business.csproj",
+        "projectUniqueName": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/DVLD.Business.csproj",
         "projectName": "DVLD.Business",
-        "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/DVLD.Business.csproj",
+        "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/DVLD.Business.csproj",
         "packagesPath": "/home/aybouatr/.nuget/packages/",
-        "outputPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Business/obj/",
+        "outputPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Business/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/aybouatr/.nuget/NuGet/NuGet.Config"
@@ -100,8 +100,8 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
-                "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj"
+              "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
+                "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj"
               }
             }
           }
@@ -154,14 +154,14 @@
         }
       }
     },
-    "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
+    "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj",
+        "projectUniqueName": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj",
         "projectName": "DVLD.Data",
-        "projectPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/DVLD.Data.csproj",
+        "projectPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/DVLD.Data.csproj",
         "packagesPath": "/home/aybouatr/.nuget/packages/",
-        "outputPath": "/home/aybouatr/DVLDMyWork/DVLD/backend/DVLD.Data/obj/",
+        "outputPath": "/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/home/aybouatr/.nuget/NuGet/NuGet.Config"
@@ -192,6 +192,16 @@
       "frameworks": {
         "net8.0": {
           "targetAlias": "net8.0",
+          "dependencies": {
+            "Microsoft.EntityFrameworkCore": {
+              "target": "Package",
+              "version": "[8.0.10, )"
+            },
+            "Microsoft.EntityFrameworkCore.SqlServer": {
+              "target": "Package",
+              "version": "[8.0.10, )"
+            }
+          },
           "imports": [
             "net461",
             "net462",

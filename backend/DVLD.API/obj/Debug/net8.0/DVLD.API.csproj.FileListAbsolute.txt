@@ -39,3 +39,6 @@
 /home/aybouatr/DVLD/backend/DVLD.API/obj/Debug/net8.0/DVLD.API.pdb
 /home/aybouatr/DVLD/backend/DVLD.API/obj/Debug/net8.0/DVLD.API.genruntimeconfig.cache
 /home/aybouatr/DVLD/backend/DVLD.API/obj/Debug/net8.0/ref/DVLD.API.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/obj/Debug/net8.0/DVLD.API.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/obj/Debug/net8.0/refint/DVLD.API.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.API/obj/Debug/net8.0/DVLD.API.pdb

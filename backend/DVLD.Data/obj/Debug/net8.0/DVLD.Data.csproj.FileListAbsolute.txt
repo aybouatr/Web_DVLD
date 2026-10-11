@@ -9,3 +9,11 @@
 /home/aybouatr/DVLD/backend/DVLD.Data/obj/Debug/net8.0/refint/DVLD.Data.dll
 /home/aybouatr/DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.pdb
 /home/aybouatr/DVLD/backend/DVLD.Data/obj/Debug/net8.0/ref/DVLD.Data.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.GeneratedMSBuildEditorConfig.editorconfig
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.AssemblyInfoInputs.cache
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.AssemblyInfo.cs
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.csproj.CoreCompileInputs.cache
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.sourcelink.json
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/refint/DVLD.Data.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.pdb
