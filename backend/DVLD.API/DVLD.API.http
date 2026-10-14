@@ -1,6 +1,48 @@
 @DVLD.API_HostAddress = http://localhost:5185
+@personId = 6
 
-GET {{DVLD.API_HostAddress}}/weatherforecast/
+# Create a person. Copy the returned id into personId above.
+POST {{DVLD.API_HostAddress}}/api/people
+Content-Type: application/json
+Accept: application/json
+
+{
+  "nationalNo": "MA-100001",
+  "firstName": "Amine",
+  "lastName": "Bennani",
+  "dateOfBirth": "1995-06-15",
+  "address": "10 Example Street",
+  "gender": true,
+  "email": "amine@example.test",
+  "phone": "0612345678",
+  "nationalityCountryId": 1,
+  "imagePath": null
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/people/{{personId}}
 Accept: application/json
 
 ###
+
+# PUT replaces all editable fields; keep nationalNo unchanged or use a unique one.
+PUT {{DVLD.API_HostAddress}}/api/people/{{personId}}
+Content-Type: application/json
+
+{
+  "nationalNo": "MA-100001",
+  "firstName": "Amine",
+  "lastName": "Bennani",
+  "dateOfBirth": "1995-06-15",
+  "address": "20 Updated Street",
+  "gender": true,
+  "email": null,
+  "phone": "0698765432",
+  "nationalityCountryId": 1,
+  "imagePath": null
+}
+
+###
+
+DELETE {{DVLD.API_HostAddress}}/api/people/{{personId}}

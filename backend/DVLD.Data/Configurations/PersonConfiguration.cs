@@ -8,68 +8,64 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
 {
     public void Configure(EntityTypeBuilder<Person> builder)
     {
-        // Table
         builder.ToTable("People");
 
-        // Primary Key
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Id)
+            .HasColumnName("PersonID")
             .ValueGeneratedOnAdd();
 
-        // National Number
         builder.Property(p => p.NationalNO)
-            .HasMaxLength(50)
+            .HasColumnName("NationalNo")
+            .HasMaxLength(20)
             .IsRequired();
 
         builder.HasIndex(p => p.NationalNO)
+            .HasDatabaseName("IX_People_NationalNo")
             .IsUnique();
 
-        // Names
         builder.Property(p => p.FirstName)
-            .HasMaxLength(100)
+            .HasMaxLength(20)
             .IsRequired();
 
         builder.Property(p => p.LastName)
-            .HasColumnName("LastName")
-            .HasMaxLength(100)
+            .HasMaxLength(20)
             .IsRequired();
 
-        // Date of Birth
         builder.Property(p => p.DateOfBirth)
-            .HasColumnType("date")
-            .IsRequired();
+            .HasColumnType("timestamp without time zone")
+            .HasPrecision(0);
 
-        // Address
         builder.Property(p => p.Address)
             .HasMaxLength(500)
             .IsRequired();
 
-        // Gender
+        // The existing database stores male = 1 and female = 2 in "Gendor".
         builder.Property(p => p.Gender)
-            .IsRequired();
+            .HasColumnName("Gendor")
+            .HasConversion(
+                value => value ? (short)1 : (short)2,
+                value => value == 1);
 
-        // Email
         builder.Property(p => p.Email)
-            .HasMaxLength(255);
-
-        // Phone
-        builder.Property(p => p.Phone)
-            .HasMaxLength(30);
-
-        // Profile Image
-        builder.Property(p => p.ImagePath)
-            .HasMaxLength(500)
+            .HasMaxLength(50)
             .IsRequired(false);
 
-        // Foreign Key
-        builder.Property(p => p.FK_NationalityCountry)
+        builder.Property(p => p.Phone)
+            .HasMaxLength(20)
             .IsRequired();
 
-        // Relationship
-        // builder.HasOne<Country>()
-        //     .WithMany()
-        //     .HasForeignKey(p => p.FK_NationalityCountry)
-        //     .OnDelete(DeleteBehavior.Restrict);
+        builder.Property(p => p.ImagePath)
+            .HasMaxLength(250)
+            .IsRequired(false);
+
+        builder.Property(p => p.FK_NationalityCountry)
+            .HasColumnName("NationalityCountryID");
+
+        builder.HasOne<Country>()
+            .WithMany()
+            .HasForeignKey(p => p.FK_NationalityCountry)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
