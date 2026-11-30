@@ -12,5 +12,7 @@ public class Person
     public string? Email { get; set; }
     public string Phone { get; set; } = string.Empty;
     public int FK_NationalityCountry { get; set; }
+    public Country NationalityCountry { get; set; } = null!;
+
     public string? ImagePath { get; set; }
 }

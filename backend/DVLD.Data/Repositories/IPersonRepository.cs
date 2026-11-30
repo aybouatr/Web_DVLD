@@ -10,7 +10,7 @@ public interface IPersonRepository
         string nationalNo,
         int? excludedPersonId = null,
         CancellationToken cancellationToken = default);
-    Task<bool> CountryExistsAsync(int countryId, CancellationToken cancellationToken = default);
+    Task<bool> CountryExistsAsync(int countryId, CancellationToken cancellationToken = default); 
 
     void Add(Person person);
     void Remove(Person person);

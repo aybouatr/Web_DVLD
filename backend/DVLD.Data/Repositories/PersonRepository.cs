@@ -8,7 +8,7 @@ public class PersonRepository : IPersonRepository
 {
     private readonly DvldDbContext _context;
 
-    public PersonRepository(DvldDbContext context)
+    public PersonRepository(DvldDbContext context) 
     {
         _context = context;
     }
@@ -24,7 +24,7 @@ public class PersonRepository : IPersonRepository
     public Task<Person?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         return _context.People
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken); 
     }
 
     public Task<bool> NationalNoExistsAsync(
@@ -58,4 +58,5 @@ public class PersonRepository : IPersonRepository
     {
         return _context.SaveChangesAsync(cancellationToken);
     }
+
 }

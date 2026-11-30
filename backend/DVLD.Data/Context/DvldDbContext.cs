@@ -1,21 +1,24 @@
 using DVLD.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace DVLD.Data.Context;
+namespace DVLD.Data.Context; 
 
 public class DvldDbContext : DbContext
 {
     public DvldDbContext(DbContextOptions<DvldDbContext> options)
         : base(options)
     {
+        
     }
 
-    public DbSet<Person> People => Set<Person>();
+    public DbSet<Person> People => Set<Person>(); 
     public DbSet<Country> Countries => Set<Country>();
+
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        base.OnModelCreating(modelBuilder);
+        base.OnModelCreating(modelBuilder); 
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DvldDbContext).Assembly);
     }
