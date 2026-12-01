@@ -63,7 +63,7 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.FK_NationalityCountry)
             .HasColumnName("NationalityCountryID");
 
-        builder.HasOne<Country>()
+        builder.HasOne(p => p.NationalityCountry)
             .WithMany()
             .HasForeignKey(p => p.FK_NationalityCountry)
             .OnDelete(DeleteBehavior.Restrict);

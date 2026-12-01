@@ -17,9 +17,7 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod();
     });
 });
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddDvldSwagger();
 
 var app = builder.Build();
 
@@ -29,7 +27,13 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+    {
+        options.DocumentTitle = "DVLD API - Swagger";
+        options.SwaggerEndpoint("v1/swagger.json", "DVLD API v1");
+        options.EnableTryItOutByDefault();
+        options.DisplayRequestDuration();
+    });
 }
 
 app.UseCors("Frontend");

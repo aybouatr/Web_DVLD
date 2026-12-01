@@ -3,7 +3,7 @@ using DVLD.Business.DTOs;
 using DVLD.Business.Exceptions;
 using DVLD.Business.Interfaces;
 using DVLD.Data.Entities;
-using DVLD.Data.Repositories;
+using DVLD.Data.Repositories; 
 
 namespace DVLD.Business.Services;
 
@@ -22,9 +22,7 @@ public class PersonService : IPersonService
         return ToResponse(person);
     }
 
-    public async Task<PersonResponse> CreateAsync(
-        PersonRequest request,
-        CancellationToken cancellationToken = default)
+    public async Task<PersonResponse> CreateAsync(PersonRequest request, CancellationToken cancellationToken = default)
     {
         await ValidateAsync(request, null, cancellationToken);
 
@@ -37,10 +35,7 @@ public class PersonService : IPersonService
         return ToResponse(person);
     }
 
-    public async Task UpdateAsync(
-        int id,
-        PersonRequest request,
-        CancellationToken cancellationToken = default)
+    public async Task UpdateAsync( int id,PersonRequest request, CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
         await ValidateAsync(request, id, cancellationToken);
@@ -53,31 +48,28 @@ public class PersonService : IPersonService
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
+
         _personRepository.Remove(person);
+
         await _personRepository.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<Person> FindPersonAsync(int id, CancellationToken cancellationToken)
     {
         return await _personRepository.GetByIdAsync(id, cancellationToken)
-            ?? throw new NotFoundException($"Person with ID {id} was not found.");
+            ?? throw new NotFoundException($"Person with ID {id} was not found."); 
     }
 
-    private async Task ValidateAsync(
-        PersonRequest request,
-        int? excludedPersonId,
-        CancellationToken cancellationToken)
+    private async Task ValidateAsync( PersonRequest request,int? excludedPersonId, CancellationToken cancellationToken)
     {
         Validator.ValidateObject(request, new ValidationContext(request), validateAllProperties: true);
 
-        if (request.DateOfBirth == DateOnly.MinValue ||
-            request.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
+        if (request.DateOfBirth == DateOnly.MinValue || request.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
         {
             throw new BusinessRuleException("Date of birth must be a valid date that is not in the future.");
         }
 
-        if (await _personRepository.NationalNoExistsAsync(
-                request.NationalNo.Trim(), excludedPersonId, cancellationToken))
+        if (await _personRepository.NationalNoExistsAsync( request.NationalNo.Trim(), excludedPersonId, cancellationToken))
         {
             throw new ConflictException("A person with this national number already exists.");
         }

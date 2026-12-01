@@ -19,10 +19,10 @@ public class CountryConfiguration : IEntityTypeConfiguration<Country>
             .HasColumnName("CountryName")
             .HasMaxLength(50)
             .IsRequired();
-
+            
         builder.Property(c => c.Flag)
-            .HasColumnName("Flag")
-            .HasMaxLength(10)
-            .IsRequired();
+            .HasMaxLength(150)
+            .IsRequired(false);
+       
     }
 }

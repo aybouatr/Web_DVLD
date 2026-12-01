@@ -81,6 +81,10 @@ automatically. The API does not automatically modify the schema on startup.
 docker compose up -d --build backend
 ```
 
+Run this command again after changing backend source files. Plain
+`docker compose up` reuses the existing image, so it can keep serving an older
+API. If Swagger only lists `/health`, rebuild the backend with the command above.
+
 Swagger: `http://localhost:8080/swagger`.
 
 To run the API locally against Docker's database:
@@ -93,6 +97,22 @@ Local Swagger: `http://localhost:5185/swagger`.
 The connection string uses `Host=localhost` locally; Compose supplies
 `Host=database` to the backend container. Request examples are in
 `backend/DVLD.API/DVLD.API.http`; replace `personId` with the ID returned by POST.
+
+## Test with Swagger
+
+Swagger is enabled in Development mode, including the default Docker Compose setup.
+It includes an editable example body for POST and PUT and displays response times.
+
+1. Open `/swagger` at the local or Docker URL above and expand **People**.
+2. Expand **POST /api/people**, edit the example if needed, and click **Execute**.
+   Use a unique `nationalNo` for each new person and an existing `nationalityCountryId`.
+3. Copy the `id` from the `201` response into **GET /api/people/{id}** and click **Execute**.
+4. Test **PUT** with that ID and a complete edited body, then **GET** again to see the changes.
+5. Test **DELETE** with that ID. It returns `204`; a subsequent **GET** returns `404`.
+
+Request editing is enabled automatically. Swagger configuration and example data
+live in the API layer, in `Extensions/ServiceCollectionExtensions.cs` and
+`Swagger/PersonRequestSchemaFilter.cs`.
 
 ## Integration tests
 
