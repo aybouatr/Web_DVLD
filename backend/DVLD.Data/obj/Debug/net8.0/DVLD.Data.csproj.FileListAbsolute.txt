@@ -17,3 +17,8 @@
 /home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.dll
 /home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/refint/DVLD.Data.dll
 /home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.pdb
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/bin/Debug/net8.0/DVLD.Data.deps.json
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/bin/Debug/net8.0/DVLD.Data.dll
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/bin/Debug/net8.0/DVLD.Data.pdb
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/DVLD.Data.csproj.AssemblyReference.cache
+/home/aybouatr/DVLDMyWork/Web_DVLD/backend/DVLD.Data/obj/Debug/net8.0/ref/DVLD.Data.dll

@@ -36,11 +36,11 @@ public class UserService : IUserService
         // For example, check if the username is unique, etc.
     }
 
-    private void ApplyRequest(User user, UserRequest request)
+    private static void ApplyRequest(User user, UserRequest request)
     {
-        // user.PersonId = request.PersonId;
-        // user.UserName = request.UserName;
-        // user.IsActive = request.IsActive;                                             
+        user.PersonId = request.PersonId;
+        user.UserName = request.UserName.Trim();
+        user.IsActive = request.IsActive;
     }
 
     public async Task<UserResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default)

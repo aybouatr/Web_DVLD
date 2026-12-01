@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DVLD.Data")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ba609e2348eed1fe52a4a918365675896bb12d1b")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bc889162b45242d905c2f5af43e63c5fd3fc0959")]
 [assembly: System.Reflection.AssemblyProductAttribute("DVLD.Data")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DVLD.Data")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

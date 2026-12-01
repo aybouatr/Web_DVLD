@@ -9,6 +9,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DVLD.Business", "DVLD.Busin
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DVLD.Data", "DVLD.Data\DVLD.Data.csproj", "{CD8DEDC0-3B37-4806-AAC3-61F4C2638EB1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C47249BD-30AC-4D23-B58B-BBEBEFB0CDFB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DVLD.Business.Tests", "tests\DVLD.Business.Tests\DVLD.Business.Tests.csproj", "{863AA51E-0232-464D-A3B8-D2863833C4F3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DVLD.Data.IntegrationTests", "tests\DVLD.Data.IntegrationTests\DVLD.Data.IntegrationTests.csproj", "{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +36,17 @@ Global
 		{CD8DEDC0-3B37-4806-AAC3-61F4C2638EB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CD8DEDC0-3B37-4806-AAC3-61F4C2638EB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CD8DEDC0-3B37-4806-AAC3-61F4C2638EB1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{863AA51E-0232-464D-A3B8-D2863833C4F3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{863AA51E-0232-464D-A3B8-D2863833C4F3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{863AA51E-0232-464D-A3B8-D2863833C4F3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{863AA51E-0232-464D-A3B8-D2863833C4F3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{863AA51E-0232-464D-A3B8-D2863833C4F3} = {C47249BD-30AC-4D23-B58B-BBEBEFB0CDFB}
+		{71A9BFE7-5BBA-4B0D-86E7-4B6ECBFEB802} = {C47249BD-30AC-4D23-B58B-BBEBEFB0CDFB}
 	EndGlobalSection
 EndGlobal
