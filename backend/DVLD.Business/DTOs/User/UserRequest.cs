@@ -5,13 +5,13 @@ namespace DVLD.Business.DTOs;
 
 public class UserRequest
 {
-    [Required]
+    [Required,Range(1, int.MaxValue)]
     public int PersonId { get; set; }
 
-    [Required, MaxLength(50)]
+    [Required, MinLength(3),MaxLength(50)]
     public string UserName { get; set; } = string.Empty;
 
-    [Required, MinLength(6)]
+    [Required]
     public bool IsActive { get; set; } = true;
 
     [Required]
