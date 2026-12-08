@@ -15,6 +15,13 @@ public class PeopleController : ControllerBase
         _personService = personService;
     }
 
+    [HttpGet]
+    [ProducesResponseType(typeof(List<PersonResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<PersonResponse>>> GetAll(CancellationToken cancellationToken)
+    {
+        return Ok(await _personService.GetAllAsync(cancellationToken));
+    }
+
     [HttpGet("{id:int:min(1)}")]
     [ProducesResponseType(typeof(PersonResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

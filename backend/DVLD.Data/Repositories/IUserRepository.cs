@@ -11,6 +11,11 @@ public interface IUserRepository
         int? excludedUserId = null,
         CancellationToken cancellationToken = default);
 
+    Task<bool> PersonHasUserAsync(
+        int personId,
+        int? excludedUserId = null,
+        CancellationToken cancellationToken = default);
+
     void Add(User user);
     void Remove(User user);
 

@@ -11,7 +11,8 @@ public class DvldDbContext : DbContext
         
     }
 
-    public DbSet<Person> People => Set<Person>(); 
+    public DbSet<Person> People => Set<Person>();
+    
     public DbSet<Country> Countries => Set<Country>();
 
     public DbSet<User> Users => Set<User>();

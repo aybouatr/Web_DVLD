@@ -15,4 +15,6 @@ public class Person
     public Country NationalityCountry { get; set; } = null!;
 
     public string? ImagePath { get; set; }
+
+    public User? User { get; set; }
 }

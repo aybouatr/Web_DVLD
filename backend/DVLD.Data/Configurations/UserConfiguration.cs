@@ -26,7 +26,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired();
 
         builder.HasIndex(u => u.UserName)
-            .HasDatabaseName("UserName")
+            .HasDatabaseName("IX_Users_UserName")
+            .IsUnique();
+
+        builder.HasIndex(u => u.PersonId)
+            .HasDatabaseName("IX_Users_PersonID")
             .IsUnique();
 
         builder.Property(u => u.PasswordHash)
@@ -34,7 +38,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired();
 
         builder.HasOne(u => u.Person)
-            .WithOne()
+            .WithOne(p => p.User)
             .HasForeignKey<User>(u => u.PersonId)
             .OnDelete(DeleteBehavior.Restrict);
     }

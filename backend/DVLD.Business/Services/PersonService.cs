@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using DVLD.Business.DTOs;
 using DVLD.Business.Exceptions;
 using DVLD.Business.Interfaces;
+using DVLD.Business.Mappings;
 using DVLD.Data.Entities;
 using DVLD.Data.Repositories; 
 
@@ -19,12 +19,18 @@ public class PersonService : IPersonService
     public async Task<PersonResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
-        return ToResponse(person);
+        return person.ToResponse();
+    }
+
+    public async Task<List<PersonResponse>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var people = await _personRepository.GetAllAsync(cancellationToken);
+        return people.Select(person => person.ToResponse()).ToList();
     }
 
     public async Task<PersonResponse> CreateAsync(PersonRequest request, CancellationToken cancellationToken = default)
     {
-        await ValidateAsync(request, null, cancellationToken);
+        await ValidateBusinessRulesAsync(request, null, cancellationToken);
 
         var person = new Person();
         ApplyRequest(person, request);
@@ -32,13 +38,13 @@ public class PersonService : IPersonService
         _personRepository.Add(person);
         await _personRepository.SaveChangesAsync(cancellationToken);
 
-        return ToResponse(person);
+        return person.ToResponse();
     }
 
-    public async Task UpdateAsync( int id,PersonRequest request, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(int id, PersonRequest request, CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
-        await ValidateAsync(request, id, cancellationToken);
+        await ValidateBusinessRulesAsync(request, id, cancellationToken);
 
         // The repository loaded a tracked entity. EF detects these changes on save.
         ApplyRequest(person, request);
@@ -60,16 +66,16 @@ public class PersonService : IPersonService
             ?? throw new NotFoundException($"Person with ID {id} was not found."); 
     }
 
-    private async Task ValidateAsync( PersonRequest request,int? excludedPersonId, CancellationToken cancellationToken)
+    private async Task ValidateBusinessRulesAsync(PersonRequest request, int? excludedPersonId, CancellationToken cancellationToken)
     {
-        Validator.ValidateObject(request, new ValidationContext(request), validateAllProperties: true);
-
-        if (request.DateOfBirth == DateOnly.MinValue || request.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
+        // DTO attributes validate the fields before the API calls this service.
+        if (request.DateOfBirth == DateOnly.MinValue ||
+            request.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
         {
             throw new BusinessRuleException("Date of birth must be a valid date that is not in the future.");
         }
 
-        if (await _personRepository.NationalNoExistsAsync( request.NationalNo.Trim(), excludedPersonId, cancellationToken))
+        if (await _personRepository.NationalNoExistsAsync(request.NationalNo.Trim(), excludedPersonId, cancellationToken))
         {
             throw new ConflictException("A person with this national number already exists.");
         }
@@ -95,21 +101,4 @@ public class PersonService : IPersonService
         person.ImagePath = string.IsNullOrWhiteSpace(request.ImagePath) ? null : request.ImagePath.Trim();
     }
 
-    private static PersonResponse ToResponse(Person person)
-    {
-        return new PersonResponse
-        {
-            Id = person.Id,
-            NationalNo = person.NationalNO,
-            FirstName = person.FirstName,
-            LastName = person.LastName,
-            DateOfBirth = DateOnly.FromDateTime(person.DateOfBirth),
-            Address = person.Address,
-            Gender = person.Gender,
-            Email = person.Email,
-            Phone = person.Phone,
-            NationalityCountryId = person.FK_NationalityCountry,
-            ImagePath = person.ImagePath
-        };
-    }
 }

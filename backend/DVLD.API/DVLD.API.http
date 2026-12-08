@@ -1,5 +1,12 @@
 @DVLD.API_HostAddress = http://localhost:5185
-@personId = 6
+@personId = 2
+@userId = 2
+
+# List people.
+GET {{DVLD.API_HostAddress}}/api/people
+Accept: application/json
+
+###
 
 # Create a person. Copy the returned id into personId above.
 POST {{DVLD.API_HostAddress}}/api/people
@@ -45,4 +52,47 @@ Content-Type: application/json
 
 ###
 
+GET {{DVLD.API_HostAddress}}/api/users
+Accept: application/json
+
+###
+
+# Create the person first and set personId above. Do not send nested person data.
+POST {{DVLD.API_HostAddress}}/api/users
+Content-Type: application/json
+Accept: application/json
+
+{
+  "personId": {{personId}},
+  "userName": "amine",
+  "password": "Example-password-123",
+  "isActive": true
+}
+
+###
+
+# Set userId to the ID returned by POST.
+GET {{DVLD.API_HostAddress}}/api/users/{{userId}}
+Accept: application/json
+
+###
+
+# PUT replaces all editable fields, including the password.
+PUT {{DVLD.API_HostAddress}}/api/users/{{userId}}
+Content-Type: application/json
+
+{
+  "personId": {{personId}},
+  "userName": "amine",
+  "password": "Updated-password-123",
+  "isActive": false
+}
+
+###
+
+DELETE {{DVLD.API_HostAddress}}/api/users/{{userId}}
+
+###
+
+# Delete the person after deleting its user account.
 DELETE {{DVLD.API_HostAddress}}/api/people/{{personId}}

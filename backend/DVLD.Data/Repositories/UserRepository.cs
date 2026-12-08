@@ -1,8 +1,8 @@
-using DVLD.Data.Entities;
 using DVLD.Data.Context;
+using DVLD.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-namespace DVLD.Data.Repositories;
 
+namespace DVLD.Data.Repositories;
 
 public class UserRepository : IUserRepository
 {
@@ -13,47 +13,51 @@ public class UserRepository : IUserRepository
         _context = context;
     }
 
-    public async Task<List<User>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<List<User>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.Users.AsNoTracking()
+        return _context.Users
+            .AsNoTracking()
+            .Include(u => u.Person)
             .OrderBy(u => u.Id)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        return await _context.Users.FindAsync(new object[] { id }, cancellationToken);
+        // Keep the entity tracked so updates can be saved, and load response details.
+        return _context.Users
+            .Include(u => u.Person)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
     }
 
-    public async Task<bool> UserNameExistsAsync(
+    public Task<bool> UserNameExistsAsync(
         string userName,
         int? excludedUserId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = _context.Users.AsQueryable();
-
-        if (excludedUserId.HasValue)
-        {
-            query = query.Where(u => u.Id != excludedUserId.Value);
-        }
-
-        return await query.AnyAsync(u => u.UserName == userName, cancellationToken);
+        return _context.Users.AnyAsync(
+            u => u.UserName == userName &&
+                 (!excludedUserId.HasValue || u.Id != excludedUserId.Value),
+            cancellationToken);
     }
 
-    public void Add(User user)
+    public Task<bool> PersonHasUserAsync(
+        int personId,
+        int? excludedUserId = null,
+        CancellationToken cancellationToken = default)
     {
-        _context.Users.Add(user);
+        return _context.Users.AnyAsync(
+            u => u.PersonId == personId &&
+                 (!excludedUserId.HasValue || u.Id != excludedUserId.Value),
+            cancellationToken);
     }
 
-    public void Remove(User user)
+    public void Add(User user) => _context.Users.Add(user);
+
+    public void Remove(User user) => _context.Users.Remove(user);
+
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        _context.Users.Remove(user);
+        return _context.SaveChangesAsync(cancellationToken);
     }
-
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        return await _context.SaveChangesAsync(cancellationToken);
-    }
-
-    
 }

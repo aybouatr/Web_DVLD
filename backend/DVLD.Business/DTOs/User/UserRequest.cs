@@ -1,20 +1,17 @@
-using DVLD.Data.Entities;
 using System.ComponentModel.DataAnnotations;
 
 namespace DVLD.Business.DTOs;
 
 public class UserRequest
 {
-    [Required,Range(1, int.MaxValue)]
+    [Range(1, int.MaxValue)]
     public int PersonId { get; set; }
 
-    [Required, MinLength(3),MaxLength(50)]
+    [Required, StringLength(40, MinimumLength = 3)]
     public string UserName { get; set; } = string.Empty;
 
-    [Required]
+    [Required, StringLength(72, MinimumLength = 8)]
+    public string Password { get; set; } = string.Empty;
+
     public bool IsActive { get; set; } = true;
-
-    [Required]
-    public Person Person { get; set; } = null!;
-
 }

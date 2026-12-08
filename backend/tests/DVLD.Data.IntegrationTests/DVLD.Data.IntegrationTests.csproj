@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\DVLD.Data\DVLD.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\..\database\init\*.sql" Link="database\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

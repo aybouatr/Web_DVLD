@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DVLD.Business")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bc889162b45242d905c2f5af43e63c5fd3fc0959")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a94fd98ca37ac0563cf93715f72167eb2460982e")]
 [assembly: System.Reflection.AssemblyProductAttribute("DVLD.Business")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DVLD.Business")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

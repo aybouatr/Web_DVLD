@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DVLD.Business.Exceptions;
+using DVLD.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -49,11 +50,11 @@ public class ExceptionHandlingMiddleware
     {
         return exception switch
         {
-            NotFoundException => (404, "Person not found", exception.Message),
+            NotFoundException => (404, "Record not found", exception.Message),
             ConflictException => (409, "Conflict", exception.Message),
-            BusinessRuleException or ValidationException => (400, "Invalid person data", exception.Message),
+            BusinessRuleException or ValidationException => (400, "Invalid request data", exception.Message),
             DbUpdateConcurrencyException =>
-                (409, "Conflict", "The person was changed or deleted by another request. Reload and try again."),
+                (409, "Conflict", "The record was changed or deleted by another request. Reload and try again."),
             DbUpdateException
             {
                 InnerException: PostgresException
@@ -62,13 +63,31 @@ public class ExceptionHandlingMiddleware
                     ConstraintName: "IX_People_NationalNo"
                 }
             } => (409, "Conflict", "A person with this national number already exists."),
+            DbUpdateException
+            {
+                InnerException: PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation,
+                    ConstraintName: "IX_Users_UserName"
+                }
+            } => (409, "Conflict", "A user with this username already exists."),
+            DbUpdateException
+            {
+                InnerException: PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation,
+                    ConstraintName: "IX_Users_PersonID"
+                }
+            } => (409, "Conflict", "The selected person already has a user account."),
             DbUpdateException databaseException when
                 databaseException.InnerException is PostgresException
                 {
                     SqlState: PostgresErrorCodes.ForeignKeyViolation
                 } => databaseException.Entries.Any(entry => entry.State == EntityState.Deleted)
-                    ? (409, "Person is in use", "This person cannot be deleted because other records reference them.")
-                    : (400, "Invalid nationality", "The selected nationality country no longer exists."),
+                    ? (409, "Record is in use", "This record cannot be deleted because other records reference it.")
+                    : databaseException.Entries.Any(entry => entry.Entity is User)
+                        ? (400, "Invalid person", "The selected person no longer exists.")
+                        : (400, "Invalid nationality", "The selected nationality country no longer exists."),
             _ => (500, "Server error", "An unexpected error occurred. Please try again later.")
         };
     }
