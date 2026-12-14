@@ -1,12 +1,12 @@
-# DVLD — Person, User, and Authentication
+# DVLD — Person, User, Applications, and Authentication
 
-Person and User are implemented across the three backend layers:
+Person, User, and Application are implemented across the three backend layers:
 
-| Layer | Person | User |
-| --- | --- | --- |
-| API | `PeopleController` | `UsersController` |
-| Business | `IPersonService`, `PersonService`, request/response DTOs | `IUserService`, `UserService`, request/response DTOs |
-| Data | `IPersonRepository`, `PersonRepository`, entity/configuration | `IUserRepository`, `UserRepository`, entity/configuration |
+| Layer | Person | User | Application |
+| --- | --- | --- | --- |
+| API | `PeopleController` | `UsersController` | `ApplicationsController` |
+| Business | `IPersonService`, `PersonService`, request/response DTOs | `IUserService`, `UserService`, request/response DTOs | `IApplicationService`, `ApplicationService`, request/response DTOs |
+| Data | `IPersonRepository`, `PersonRepository`, entity/configuration | `IUserRepository`, `UserRepository`, entity/configuration | `IApplicationRepository`, `ApplicationRepository`, entity/configuration |
 
 Requests follow `Controller → Service → Repository → DvldDbContext → PostgreSQL`.
 DTO attributes handle required fields, lengths, email format, and numeric ranges.
@@ -31,7 +31,7 @@ Each resource supports the same operations:
 
 POST and PUT use the same request DTO for each resource. PUT replaces all
 editable fields, including the user's password. IDs come from the URL/database.
-Examples for all ten operations are in `backend/DVLD.API/DVLD.API.http`.
+Examples are in `backend/DVLD.API/DVLD.API.http`.
 
 ## Create a person
 
@@ -111,6 +111,42 @@ User responses include the linked person:
 Deleting a user keeps the person. Deleting a person linked to a user is blocked;
 delete the user first. Other existing database references can also block deletion.
 
+## Applications
+
+Applications use the same CRUD routes as People and Users:
+`GET/POST /api/applications` and `GET/PUT/DELETE /api/applications/{id}`.
+Create the applicant person and creator user first, then submit:
+
+```json
+{
+  "applicantPersonId": 2,
+  "applicationTypeId": 1,
+  "createdByUserId": 2,
+  "status": 1
+}
+```
+
+The applicant, application type, and creator user must exist. Status values are
+`1 = New`, `2 = Canceled`, and `3 = Completed`. New applications must start with
+status `1`; use PUT to change their status or other editable fields.
+
+The server sets `applicationDate` and `lastStatusDate`, and copies the selected
+type's fee into `paidFees`. Responses include the type title. Dates are returned
+in UTC with second precision to match the existing database columns. Updates
+preserve the creation date; the status date changes only when the status changes.
+The original paid fee is preserved when the type stays the same, even if the
+type's configured fee changes later. Selecting another type copies its fee.
+
+Use `GET /api/application-types` or `GET /api/application-types/{id}` to see
+available types and fees. Script `05-application-types.sql` adds one development
+sample: type `1`, "New local driving license", with a sample fee of `20.0000`.
+It preserves an existing type with that ID. Type management is currently read-only.
+
+Deleting an application keeps its applicant, creator user, and type. Related
+license/test records can block deletion with HTTP `409`. An application also
+prevents deletion of its referenced applicant, creator user, and type.
+Application management routes follow the existing public CRUD setup.
+
 ## Errors and corrections
 
 Errors use `application/problem+json` with an HTTP status and a clear message:
@@ -174,6 +210,43 @@ missing/short key. Use HTTPS when transferring credentials and tokens.
 
 ## Run
 
+### Make commands
+
+Run these commands from `Web_DVLD` (or use `make -C Web_DVLD <target>` from
+the workspace directory). GNU Make and the .NET 10 SDK are required for local
+development; Docker Compose is required for Docker commands and integration tests.
+
+```sh
+make help                          # List all commands
+make build                         # Restore dependencies and build
+make run                           # Run the local API
+make watch                         # Run with automatic reload
+make test-unit                     # Business tests without Docker
+make test                          # All .NET tests, including PostgreSQL containers
+make test-api API_URL=http://localhost:5185  # HTTP tests against a disposable API
+make build CONFIGURATION=Release   # Override the default Debug configuration
+```
+
+For Docker, first run `make jwt-key` and save the output in the existing `.env`
+file as `JWT_SIGNING_KEY=<generated key>`, or export `JWT_SIGNING_KEY` in your
+shell. Compose requires this setting for all its commands.
+
+```sh
+make docker-up      # Build and start the API and database
+make docker-logs    # Follow service logs
+make docker-ps      # Show service status
+make docker-down    # Stop services; database data is retained
+make db-up          # Start only PostgreSQL for local API development
+make db-shell       # Open PostgreSQL's interactive console
+make db-update      # Apply scripts 02-05 to an existing running database
+```
+
+`make db-update` uses the database container's configured user and database name.
+It stops at the first SQL error. `make test-api` requires an explicit API URL;
+the optional `DVLD_TEST_JWT_SIGNING_KEY` setting described below still applies.
+
+### Direct commands
+
 From `Web_DVLD`:
 
 ```sh
@@ -188,6 +261,7 @@ For an **existing database volume**, apply these scripts once:
 docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/02-person-national-number-index.sql
 docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/03-user-person-index.sql
 docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/04-refresh-tokens.sql
+docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/05-application-types.sql
 ```
 
 Adjust the database/user if configured differently. Existing duplicate national
@@ -225,6 +299,8 @@ unique indexes, foreign keys, deletion behavior, atomic refresh rotation,
 concurrent refresh attempts, and rollback when a replacement cannot be saved.
 Authentication business tests verify JWT signatures/claims, hashing, expiration,
 inactive users, token reuse, and logout.
+Application tests verify reference validation, initial status, historical fees,
+status dates, database mappings, and failed updates leaving existing data intact.
 
 HTTP tests use Python's standard library. Run against a **disposable** running
 API/database in Development mode:
@@ -233,7 +309,7 @@ API/database in Development mode:
 DVLD_TEST_API_URL=http://localhost:5185 python3 -m unittest discover -s backend/tests -p 'test_*_api.py' -v
 ```
 
-They cover CRUD for both resources, list endpoints, validation, problem responses,
+They cover CRUD for all three resources, list endpoints, validation, problem responses,
 Swagger, related-record deletion, and simultaneous requests with duplicate
 usernames or person IDs, plus login, refresh, logout, and authenticated requests.
 Set `DVLD_TEST_JWT_SIGNING_KEY` to the disposable API's signing key to also test

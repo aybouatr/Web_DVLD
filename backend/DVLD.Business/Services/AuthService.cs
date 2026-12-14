@@ -25,8 +25,7 @@ public class AuthService : IAuthService
     private readonly JwtOptions _options;
     private readonly TimeProvider _timeProvider;
 
-    public AuthService(IUserRepository users, IRefreshTokenRepository refreshTokens,
-        IOptions<JwtOptions> options, TimeProvider timeProvider)
+    public AuthService(IUserRepository users, IRefreshTokenRepository refreshTokens, IOptions<JwtOptions> options, TimeProvider timeProvider)
     {
         _users = users;
         _refreshTokens = refreshTokens;
@@ -42,6 +41,7 @@ public class AuthService : IAuthService
         }
 
         var user = await _users.GetByUserNameAsync(request.UserName.Trim(), cancellationToken);
+        
         var passwordMatches = BCrypt.Net.BCrypt.Verify(request.Password, user?.PasswordHash ?? DummyPasswordHash);
 
         if (user is null || !passwordMatches || !user.IsActive)

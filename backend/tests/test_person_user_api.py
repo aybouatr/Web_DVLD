@@ -183,6 +183,70 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertEqual([201, 409], sorted(r[0] for r in results))
         self.assert_problem(next(r for r in results if r[0] == 409), 409)
 
+    def application_body(self, person_id, user_id):
+        status, types, _ = self.call("GET", "/api/application-types")
+        self.assertEqual(200, status, types)
+        self.assertTrue(types, "Initialize the development application type with make db-update")
+        return {"applicantPersonId": person_id, "applicationTypeId": types[0]["id"],
+                "createdByUserId": user_id, "status": 1}, types[0]
+
+    def test_application_crud_and_type_lookups(self):
+        _, person = self.person()
+        _, user = self.user(person["id"])
+        request, application_type = self.application_body(person["id"], user["id"])
+        status, created, headers = self.call("POST", "/api/applications", request)
+        self.assertEqual(201, status, created)
+        route = f'/api/applications/{created["id"]}'
+        self.addCleanup(self.cleanup_record, route)
+        self.assertTrue(headers["Location"].endswith(route))
+        self.assertEqual(1, created["status"])
+        self.assertEqual(application_type["fees"], created["paidFees"])
+        self.assertEqual(application_type["title"], created["applicationTypeTitle"])
+        self.assertEqual(created["applicationDate"], created["lastStatusDate"])
+        self.assertTrue(created["applicationDate"].endswith("Z"))
+        self.assertEqual(created, self.call("GET", route)[1])
+        self.assertTrue(any(item["id"] == created["id"] for item in self.call("GET", "/api/applications")[1]))
+        self.assertEqual(application_type, self.call("GET", f'/api/application-types/{application_type["id"]}')[1])
+
+        request["status"] = 3
+        self.assertEqual(204, self.call("PUT", route, request)[0])
+        updated = self.call("GET", route)[1]
+        self.assertEqual(3, updated["status"])
+        self.assertEqual(created["applicationDate"], updated["applicationDate"])
+        self.assertEqual(created["paidFees"], updated["paidFees"])
+        self.assertEqual(204, self.call("DELETE", route)[0])
+        self.assert_problem(self.call("GET", route), 404)
+        self.assertEqual(200, self.call("GET", f'/api/people/{person["id"]}')[0])
+        self.assertEqual(200, self.call("GET", f'/api/users/{user["id"]}')[0])
+
+    def test_application_validation_and_failed_update(self):
+        _, person = self.person()
+        _, user = self.user(person["id"])
+        request, _ = self.application_body(person["id"], user["id"])
+        for change in ({"applicantPersonId": 0}, {"applicantPersonId": 2147483647},
+                       {"applicationTypeId": 0}, {"applicationTypeId": 2147483647},
+                       {"createdByUserId": 0}, {"createdByUserId": 2147483647},
+                       {"status": 0}, {"status": 2}, {"status": 3}, {"status": 99}):
+            with self.subTest(change=change):
+                self.assert_problem(self.call("POST", "/api/applications", request | change), 400)
+
+        status, created, _ = self.call("POST", "/api/applications", request)
+        self.assertEqual(201, status, created)
+        route = f'/api/applications/{created["id"]}'
+        self.addCleanup(self.cleanup_record, route)
+        self.assert_problem(self.call("PUT", route, request | {"status": 3, "createdByUserId": 2147483647}), 400)
+        self.assertEqual(created, self.call("GET", route)[1])
+        self.assert_problem(self.call("DELETE", f'/api/users/{user["id"]}'), 409)
+
+    def test_application_missing_records(self):
+        request = {"applicantPersonId": 1, "applicationTypeId": 1, "createdByUserId": 1}
+        for method in ("GET", "PUT", "DELETE"):
+            with self.subTest(method=method):
+                self.assert_problem(self.call(method, "/api/applications/2147483647",
+                                              request if method == "PUT" else None), 404)
+        self.assert_problem(self.call("GET", "/api/application-types/2147483647"), 404)
+        self.assertEqual(404, self.call("GET", "/api/applications/invalid")[0])
+
     def login(self, user):
         status, tokens, headers = self.call("POST", "/api/auth/login",
                                             {"userName": user["userName"], "password": user["password"]})
@@ -290,7 +354,7 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertEqual([{"Bearer": []}], swagger["paths"]["/api/auth/me"]["get"]["security"])
         for route in ("login", "refresh", "logout"):
             self.assertFalse(swagger["paths"]["/api/auth/" + route]["post"].get("security"))
-        for feature in ("people", "users"):
+        for feature in ("people", "users", "applications"):
             self.assertTrue({"get", "post"}.issubset(swagger["paths"][f"/api/{feature}"]))
             self.assertTrue({"get", "put", "delete"}.issubset(swagger["paths"][f"/api/{feature}/{{id}}"]))
 

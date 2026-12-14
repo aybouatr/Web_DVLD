@@ -1,6 +1,8 @@
 @DVLD.API_HostAddress = http://localhost:5185
 @personId = 2
 @userId = 2
+@applicationId = 1
+@applicationTypeId = 1
 @accessToken = paste-access-token-here
 @refreshToken = paste-latest-refresh-token-here
 
@@ -76,6 +78,54 @@ Accept: application/json
 # Set userId to the ID returned by POST.
 GET {{DVLD.API_HostAddress}}/api/users/{{userId}}
 Accept: application/json
+
+###
+
+# List application types and their configured fees.
+GET {{DVLD.API_HostAddress}}/api/application-types
+Accept: application/json
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/applications
+Accept: application/json
+
+###
+
+# Create an application using an existing person, type, and creator user.
+# Dates and paidFees are set by the server. Copy the returned id into applicationId.
+POST {{DVLD.API_HostAddress}}/api/applications
+Content-Type: application/json
+
+{
+  "applicantPersonId": {{personId}},
+  "applicationTypeId": {{applicationTypeId}},
+  "createdByUserId": {{userId}},
+  "status": 1
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/applications/{{applicationId}}
+Accept: application/json
+
+###
+
+# Status: 1 = New, 2 = Canceled, 3 = Completed.
+PUT {{DVLD.API_HostAddress}}/api/applications/{{applicationId}}
+Content-Type: application/json
+
+{
+  "applicantPersonId": {{personId}},
+  "applicationTypeId": {{applicationTypeId}},
+  "createdByUserId": {{userId}},
+  "status": 3
+}
+
+###
+
+# Delete applications before deleting their referenced user/person.
+DELETE {{DVLD.API_HostAddress}}/api/applications/{{applicationId}}
 
 ###
 

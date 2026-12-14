@@ -91,6 +91,8 @@ public class ExceptionHandlingMiddleware
                     SqlState: PostgresErrorCodes.ForeignKeyViolation
                 } => databaseException.Entries.Any(entry => entry.State == EntityState.Deleted)
                     ? (409, "Record is in use", "This record cannot be deleted because other records reference it.")
+                    : databaseException.Entries.Any(entry => entry.Entity is Application)
+                        ? (400, "Invalid application reference", "The selected applicant, application type, or creator user no longer exists.")
                     : databaseException.Entries.Any(entry => entry.Entity is User)
                         ? (400, "Invalid person", "The selected person no longer exists.")
                         : (400, "Invalid nationality", "The selected nationality country no longer exists."),

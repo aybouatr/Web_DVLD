@@ -19,6 +19,10 @@ public class DvldDbContext : DbContext
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<Application> Applications => Set<Application>();
+
+    public DbSet<ApplicationType> ApplicationTypes => Set<ApplicationType>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); 
