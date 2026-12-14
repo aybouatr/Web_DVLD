@@ -26,6 +26,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__DefaultConnection: Host=database;Port=5432;Database=${POSTGRES_DB:-dvld};Username=${POSTGRES_USER:-dvld};Password=${POSTGRES_PASSWORD:-dvld_dev_password}
       Frontend__Url: http://localhost:${FRONTEND_PORT:-3000}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY to a random secret of at least 32 bytes}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:

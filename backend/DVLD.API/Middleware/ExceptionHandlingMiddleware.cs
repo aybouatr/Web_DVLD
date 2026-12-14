@@ -31,6 +31,11 @@ public class ExceptionHandlingMiddleware
         {
             var (statusCode, title, detail) = DescribeError(exception);
 
+            if (statusCode == StatusCodes.Status401Unauthorized)
+            {
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+            }
+
             if (statusCode >= StatusCodes.Status500InternalServerError)
             {
                 _logger.LogError(exception, "An unexpected error occurred while processing the request.");
@@ -50,6 +55,7 @@ public class ExceptionHandlingMiddleware
     {
         return exception switch
         {
+            AuthenticationException => (401, "Authentication failed", exception.Message),
             NotFoundException => (404, "Record not found", exception.Message),
             ConflictException => (409, "Conflict", exception.Message),
             BusinessRuleException or ValidationException => (400, "Invalid request data", exception.Message),

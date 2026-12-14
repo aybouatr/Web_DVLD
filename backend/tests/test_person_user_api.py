@@ -1,8 +1,12 @@
 """HTTP regression tests. Set DVLD_TEST_API_URL to a disposable running API."""
 import concurrent.futures
+import base64
 import datetime
+import hashlib
+import hmac
 import json
 import os
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -11,11 +15,11 @@ import uuid
 
 @unittest.skipUnless(os.environ.get("DVLD_TEST_API_URL"), "Set DVLD_TEST_API_URL to a disposable API")
 class PersonUserApiTests(unittest.TestCase):
-    def call(self, method, route, body=None):
+    def call(self, method, route, body=None, headers=None):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(
             os.environ["DVLD_TEST_API_URL"].rstrip("/") + route,
-            data=data, method=method, headers={"Content-Type": "application/json"})
+            data=data, method=method, headers={"Content-Type": "application/json"} | (headers or {}))
         try:
             response = urllib.request.urlopen(request, timeout=30)
         except urllib.error.HTTPError as error:
@@ -179,9 +183,113 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertEqual([201, 409], sorted(r[0] for r in results))
         self.assert_problem(next(r for r in results if r[0] == 409), 409)
 
+    def login(self, user):
+        status, tokens, headers = self.call("POST", "/api/auth/login",
+                                            {"userName": user["userName"], "password": user["password"]})
+        self.assertEqual(200, status, tokens)
+        self.assertIn("no-store", headers["Cache-Control"])
+        self.assertEqual("Bearer", tokens["tokenType"])
+        return tokens
+
+    def test_auth_login_refresh_logout(self):
+        _, person = self.person()
+        request, user = self.user(person["id"])
+        self.assertEqual(401, self.call("GET", "/api/auth/me")[0])
+        self.assertEqual(401, self.call("GET", "/api/auth/me", headers={"Authorization": "Bearer invalid"})[0])
+        tokens = self.login(request | {"userName": " " + request["userName"] + " "})
+        auth = {"Authorization": "Bearer " + tokens["accessToken"]}
+        status, current, _ = self.call("GET", "/api/auth/me", headers=auth)
+        self.assertEqual(200, status, current)
+        self.assertEqual(user, current)
+
+        parts = tokens["accessToken"].split(".")
+        parts[2] = ("A" if parts[2][0] != "A" else "B") + parts[2][1:]
+        self.assertEqual(401, self.call("GET", "/api/auth/me",
+                                       headers={"Authorization": "Bearer " + ".".join(parts)})[0])
+
+        status, refreshed, _ = self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]})
+        self.assertEqual(200, status, refreshed)
+        self.assertNotEqual(tokens["refreshToken"], refreshed["refreshToken"])
+        self.assertNotEqual(tokens["accessToken"], refreshed["accessToken"])
+        self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]}), 401)
+        for _ in range(2):
+            self.assertEqual(204, self.call("POST", "/api/auth/logout", {"refreshToken": refreshed["refreshToken"]})[0])
+        self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": refreshed["refreshToken"]}), 401)
+        # Logout revokes the refresh token; the short-lived access token still works.
+        self.assertEqual(200, self.call("GET", "/api/auth/me", headers=auth)[0])
+
+    def test_auth_rejects_credentials_inactive_and_deleted_users(self):
+        _, person = self.person()
+        request, user = self.user(person["id"])
+        tokens = self.login(request)
+        credentials = {"userName": request["userName"], "password": request["password"]}
+        wrong = self.assert_problem(self.call("POST", "/api/auth/login", credentials | {"password": "Wrong-password-123"}), 401)
+        missing = self.assert_problem(self.call("POST", "/api/auth/login", credentials | {"userName": "missing-" + uuid.uuid4().hex[:20]}), 401)
+        self.assertEqual(wrong["detail"], missing["detail"])
+        self.assertEqual(204, self.call("PUT", f'/api/users/{user["id"]}', request | {"isActive": False})[0])
+        inactive = self.assert_problem(self.call("POST", "/api/auth/login", credentials), 401)
+        self.assertEqual(wrong["detail"], inactive["detail"])
+        auth = {"Authorization": "Bearer " + tokens["accessToken"]}
+        self.assertEqual(401, self.call("GET", "/api/auth/me", headers=auth)[0])
+        self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]}), 401)
+        self.assertEqual(204, self.call("DELETE", f'/api/users/{user["id"]}')[0])
+        self.assertEqual(401, self.call("GET", "/api/auth/me", headers=auth)[0])
+        self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]}), 401)
+
+    def test_auth_request_validation(self):
+        for body in ({}, {"userName": "amine"}, {"password": "Test-password-123"},
+                     {"userName": "amine", "password": "short"}):
+            with self.subTest(body=body):
+                self.assert_problem(self.call("POST", "/api/auth/login", body), 400)
+        for route in ("refresh", "logout"):
+            for token in (None, "", "short", "A" * 65):
+                with self.subTest(route=route, token=token):
+                    self.assert_problem(self.call("POST", "/api/auth/" + route, {"refreshToken": token}), 400)
+        self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": "!" * 64}), 401)
+
+    def test_auth_concurrent_refresh_has_one_winner(self):
+        _, person = self.person()
+        request, _ = self.user(person["id"])
+        tokens = self.login(request)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(
+                lambda _: self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]}), range(2)))
+        self.assertEqual([200, 401], sorted(result[0] for result in results), results)
+        winner = next(result[1] for result in results if result[0] == 200)
+        self.assertEqual(200, self.call("POST", "/api/auth/refresh", {"refreshToken": winner["refreshToken"]})[0])
+
+    @unittest.skipUnless(os.environ.get("DVLD_TEST_JWT_SIGNING_KEY"),
+                         "Set DVLD_TEST_JWT_SIGNING_KEY to verify signed invalid JWT claims")
+    def test_auth_rejects_invalid_jwt_claims(self):
+        _, person = self.person()
+        request, _ = self.user(person["id"])
+        token = self.login(request)["accessToken"]
+        header, encoded, _ = token.split(".")
+        payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+
+        def sign(claims):
+            body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+            message = (header + "." + body).encode()
+            signature = hmac.new(os.environ["DVLD_TEST_JWT_SIGNING_KEY"].encode(), message, hashlib.sha256).digest()
+            return message.decode() + "." + base64.urlsafe_b64encode(signature).decode().rstrip("=")
+
+        def current_user(claims):
+            return self.call("GET", "/api/auth/me", headers={"Authorization": "Bearer " + sign(claims)})
+
+        self.assertEqual(200, current_user(payload)[0], "Test signing key must match the API signing key")
+        for change in ({"iss": "wrong-issuer"}, {"aud": "wrong-audience"}, {"exp": 1, "nbf": 0},
+                       {"nbf": int(time.time()) + 3600, "exp": int(time.time()) + 7200},
+                       {"sub": "invalid"}, {"sub": "2147483647"}, {"sub": "0"}):
+            with self.subTest(change=change):
+                self.assertEqual(401, current_user(payload | change)[0])
+
     def test_swagger_documents_both_features(self):
         status, swagger, _ = self.call("GET", "/swagger/v1/swagger.json")
         self.assertEqual(200, status)
+        self.assertIn("Bearer", swagger["components"]["securitySchemes"])
+        self.assertEqual([{"Bearer": []}], swagger["paths"]["/api/auth/me"]["get"]["security"])
+        for route in ("login", "refresh", "logout"):
+            self.assertFalse(swagger["paths"]["/api/auth/" + route]["post"].get("security"))
         for feature in ("people", "users"):
             self.assertTrue({"get", "post"}.issubset(swagger["paths"][f"/api/{feature}"]))
             self.assertTrue({"get", "put", "delete"}.issubset(swagger["paths"][f"/api/{feature}/{{id}}"]))

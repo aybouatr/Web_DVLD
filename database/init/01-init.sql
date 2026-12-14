@@ -36,6 +36,19 @@ CREATE TABLE "Users" (
 CREATE UNIQUE INDEX "IX_Users_UserName"
 ON "Users" ("UserName");
 
+CREATE TABLE "RefreshTokens" (
+    id SERIAL PRIMARY KEY,
+
+    user_id INTEGER NOT NULL
+        REFERENCES "Users" ("UserID") ON DELETE CASCADE,
+
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revoked_at TIMESTAMPTZ NULL
+);
+
+
 CREATE TABLE "Drivers"(
     "DriverID" SERIAL NOT NULL,
     "PersonID" INTEGER NOT NULL,

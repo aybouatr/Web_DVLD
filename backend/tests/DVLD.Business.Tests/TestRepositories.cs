@@ -43,6 +43,9 @@ internal sealed class UserTestRepository : IUserRepository
     public Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Users.SingleOrDefault(u => u.Id == id));
 
+    public Task<User?> GetByUserNameAsync(string userName, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Users.SingleOrDefault(u => u.UserName == userName));
+
     public Task<bool> UserNameExistsAsync(string userName, int? excludedUserId = null,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(Users.Any(u => u.UserName == userName && u.Id != excludedUserId));

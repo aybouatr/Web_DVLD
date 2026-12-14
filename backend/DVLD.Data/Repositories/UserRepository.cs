@@ -30,6 +30,12 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
     }
 
+    public Task<User?> GetByUserNameAsync(string userName, CancellationToken cancellationToken = default)
+    {
+        return _context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.UserName == userName, cancellationToken);
+    }
+
     public Task<bool> UserNameExistsAsync(
         string userName,
         int? excludedUserId = null,

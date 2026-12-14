@@ -17,9 +17,7 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod();
     });
 });
-// builder.Services.AddDvldSwagger();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddDvldSwagger();
 
 var app = builder.Build();
 
@@ -39,6 +37,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Frontend");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));

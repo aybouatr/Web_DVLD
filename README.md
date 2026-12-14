@@ -1,4 +1,4 @@
-# DVLD — Person and User CRUD
+# DVLD — Person, User, and Authentication
 
 Person and User are implemented across the three backend layers:
 
@@ -118,6 +118,7 @@ Errors use `application/problem+json` with an HTTP status and a clear message:
 | Status | Meaning |
 | --- | --- |
 | 400 | Invalid fields, password, birth date, country, or selected person |
+| 401 | Incorrect credentials, inactive account, or invalid/expired/revoked token |
 | 404 | The requested record does not exist |
 | 409 | Duplicate national number/username, a person already has a user, or a record is referenced |
 | 500 | Unexpected failure; internal details are logged rather than returned |
@@ -134,20 +135,59 @@ The implementation fixes these original issues:
 - Repositories exposed list methods without corresponding services/API routes.
 - The Dockerfile restored the solution before copying its test projects; it now restores the API project and its dependencies.
 
+## Authentication
+
+`AuthController → IAuthService/AuthService → IUserRepository/IRefreshTokenRepository`
+implements authentication for existing users. Create a person and a user first.
+
+| Method | Route | Body / header | Success |
+| --- | --- | --- | --- |
+| POST | `/api/auth/login` | `{"userName":"amine","password":"Example-password-123"}` | `200`, token pair |
+| POST | `/api/auth/refresh` | `{"refreshToken":"<latest refresh token>"}` | `200`, new token pair |
+| POST | `/api/auth/logout` | `{"refreshToken":"<latest refresh token>"}` | `204` |
+| GET | `/api/auth/me` | `Authorization: Bearer <access token>` | `200`, current user and person |
+
+Token responses include `accessToken`, `accessTokenExpiresAt`, `refreshToken`,
+`refreshTokenExpiresAt`, `tokenType`, `userId`, and `userName`. Times are UTC.
+Access tokens last 15 minutes; refresh tokens last 7 days, configurable under `Jwt`.
+Login trims the username and preserves the password exactly. Unknown usernames,
+incorrect passwords, and inactive users produce the same credentials error.
+
+Refresh tokens are random 48-byte values returned as 64-character Base64 strings.
+Only their SHA-256 hashes are stored. Each refresh atomically revokes the old
+token and inserts a replacement. Always replace both tokens in the client after
+refreshing. Expired/revoked tokens and simultaneous reuse return `401`; only one
+simultaneous refresh can succeed. Logout is idempotent and revokes the supplied
+refresh token. Other sessions remain active. Already issued access tokens remain
+valid until expiration; deactivated/deleted users cannot authenticate or refresh.
+Password changes do not currently revoke existing sessions.
+
+`/api/auth/me` requires authentication. The existing People/User CRUD routes remain
+public; apply `[Authorize]` with appropriate permissions before exposing those
+management routes to untrusted clients. In Swagger, use **Authorize** and paste
+only the access token, then try `/api/auth/me`.
+
+Development uses the explicitly development-only key in `appsettings.Development.json`.
+For other environments, supply a random secret of at least 32 UTF-8 bytes through
+`Jwt__SigningKey`. The API validates JWT configuration at startup and refuses a
+missing/short key. Use HTTPS when transferring credentials and tokens.
+
 ## Run
 
 From `Web_DVLD`:
 
 ```sh
+export JWT_SIGNING_KEY="$(openssl rand -base64 48)"
 docker compose up -d database
 ```
 
 A new database automatically runs all scripts under `database/init`.
-For an **existing database volume**, apply the two unique-index scripts once:
+For an **existing database volume**, apply these scripts once:
 
 ```sh
 docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/02-person-national-number-index.sql
 docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/03-user-person-index.sql
+docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/04-refresh-tokens.sql
 ```
 
 Adjust the database/user if configured differently. Existing duplicate national
@@ -181,15 +221,21 @@ Business tests cover business rules, duplicate detection, password hashing, DTO
 mapping, updates, deletion, and failed updates leaving existing values intact.
 Data integration tests require Docker and use a disposable PostgreSQL container
 initialized from the real SQL scripts. They verify persistence, eager loading,
-unique indexes, foreign keys, and deletion behavior.
+unique indexes, foreign keys, deletion behavior, atomic refresh rotation,
+concurrent refresh attempts, and rollback when a replacement cannot be saved.
+Authentication business tests verify JWT signatures/claims, hashing, expiration,
+inactive users, token reuse, and logout.
 
 HTTP tests use Python's standard library. Run against a **disposable** running
 API/database in Development mode:
 
 ```sh
-DVLD_TEST_API_URL=http://localhost:5185 python3 -m unittest discover -s backend/tests -p 'test_person_user_api.py' -v
+DVLD_TEST_API_URL=http://localhost:5185 python3 -m unittest discover -s backend/tests -p 'test_*_api.py' -v
 ```
 
 They cover CRUD for both resources, list endpoints, validation, problem responses,
 Swagger, related-record deletion, and simultaneous requests with duplicate
-usernames or person IDs. Test records are cleaned up after each test.
+usernames or person IDs, plus login, refresh, logout, and authenticated requests.
+Set `DVLD_TEST_JWT_SIGNING_KEY` to the disposable API's signing key to also test
+correctly signed JWTs with an invalid issuer, audience, expiration, or subject.
+Test records are cleaned up after each test.

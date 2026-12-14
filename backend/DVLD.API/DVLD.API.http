@@ -1,6 +1,8 @@
 @DVLD.API_HostAddress = http://localhost:5185
 @personId = 2
 @userId = 2
+@accessToken = paste-access-token-here
+@refreshToken = paste-latest-refresh-token-here
 
 # List people.
 GET {{DVLD.API_HostAddress}}/api/people
@@ -74,6 +76,42 @@ Accept: application/json
 # Set userId to the ID returned by POST.
 GET {{DVLD.API_HostAddress}}/api/users/{{userId}}
 Accept: application/json
+
+###
+
+# Login after creating an active user. Copy both tokens from the response.
+POST {{DVLD.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "amine",
+  "password": "Example-password-123"
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/auth/me
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Refresh replaces both tokens. The old refresh token cannot be used again.
+POST {{DVLD.API_HostAddress}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+
+# Logout revokes the latest refresh token. Access tokens expire independently.
+POST {{DVLD.API_HostAddress}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
 
 ###
 
