@@ -184,10 +184,10 @@ deleting catalog entries.
 | 6 | Issue international driving license | $20 |
 | 7 | Retake failed test | $5, plus the test fee |
 
-These defaults use the detailed amounts confirmed by the user. Reapplying
-`database/init/05-application-types.sql` preserves existing IDs, titles, and fees.
-Changing a type's fee affects new applications; `PaidFees` on earlier applications
-keeps the amount originally paid.
+These defaults use the detailed amounts confirmed by the user. The initial
+catalog values are inserted by `database/init/seed.sql`. Changing a type's fee
+affects new applications; `PaidFees` on earlier applications keeps the amount
+originally paid.
 
 Successful type-list views, detail views, and edits are recorded in `ActivityLogs`
 with the authenticated user ID, action, optional type ID, and UTC timestamp. An
@@ -197,17 +197,13 @@ applications, tests, documents, licenses, and administration are also audited.
 Administrators can query activity history by actor, action, record ID, and UTC
 date range at `GET /api/activity-history`.
 
-For an existing database, apply the catalog and activity-table update before
-using these endpoints:
-
-```sh
-make db-update
-```
-
-This requires the database to be running and Docker Compose environment variables
-to be configured. Alternatively, execute `database/init/05-application-types.sql`
-against the existing database. New databases run it automatically through Docker
-initialization. The API performs no schema changes at startup.
+The database setup is consolidated into `database/init/init.sql` (schema) and
+`database/init/seed.sql` (starter data such as countries and application types).
+Docker runs them in that order when PostgreSQL initializes an empty data
+directory. This is a fresh-database setup only: it does not migrate an existing
+database, and changing the scripts does not affect a database volume that has
+already been initialized. Back up existing data before creating a new database;
+the API performs no schema changes at startup.
 
 Use an existing Admin account and log in again after a database role change.
 HTTP examples are in `backend/DVLD.API/DVLD.API.http`. Optional admin HTTP tests
@@ -217,8 +213,8 @@ use `DVLD_TEST_ADMIN_USER` and `DVLD_TEST_ADMIN_PASSWORD` for a disposable API.
 
 The driver, test, license-class, detention, and international-license controllers use
 the Controller → Service → Repository layers and return simple HTTP status
-codes for errors. Apply `make db-update` to update an existing database; new
-databases apply the scripts automatically.
+codes for errors. New databases receive the schema and starter data from
+`database/init/init.sql` and `database/init/seed.sql` automatically.
 
 | Controller | Main routes | Notes |
 | --- | --- | --- |
@@ -234,8 +230,7 @@ databases apply the scripts automatically.
 | Activity history | `GET /api/activity-history` | Admin-only. Optional filters: `userId`, `action`, `recordId`, `from`, and `to`. |
 
 Practical-test fees are stored per license class, and international-license
-validity is stored as an unset setting until configured by an Admin. The new
-database script is `database/init/08-remaining-controller-features.sql`.
+validity is stored as an unset setting until configured by an Admin.
 The renewal, replacement, and activity-history endpoints are included in the
 layered license API. Examples for the routes are in
 `backend/DVLD.API/DVLD.API.http`.
@@ -260,7 +255,7 @@ layered license API. Examples for the routes are in
 - [x] Application Type Management
 - [x] Driving Test Management
 - [x] Initial Driving License Management
-- [ ] License Renewal and Replacement
+- [x] License Renewal and Replacement
 - [x] International License Management
 - [x] License Detention and Release
 - [ ] Activity History

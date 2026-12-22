@@ -25,7 +25,7 @@ public class ApplicationTypeRepositoryTests : IClassFixture<PostgresFixture>
         type.Fees = 19.1234m;
         await repository.SaveChangesAsync();
         await context.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "database", "05-application-types.sql")));
+            Path.Combine(AppContext.BaseDirectory, "database", "seed.sql")));
         context.ChangeTracker.Clear();
         var preserved = (await repository.GetByIdAsync(1))!;
         Assert.Equal("Configured title", preserved.Title);

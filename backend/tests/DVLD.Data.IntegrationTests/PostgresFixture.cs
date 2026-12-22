@@ -17,9 +17,11 @@ public sealed class PostgresFixture : IAsyncLifetime
         await _container.StartAsync();
         await using var connection = new NpgsqlConnection(_container.GetConnectionString());
         await connection.OpenAsync();
-        foreach (var script in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "database"), "*.sql").Order())
+        var scriptsDirectory = Path.Combine(AppContext.BaseDirectory, "database");
+        foreach (var scriptName in new[] { "init.sql", "seed.sql" })
         {
-            await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), connection);
+            var script = await File.ReadAllTextAsync(Path.Combine(scriptsDirectory, scriptName));
+            await using var command = new NpgsqlCommand(script, connection);
             await command.ExecuteNonQueryAsync();
         }
     }

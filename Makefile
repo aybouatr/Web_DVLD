@@ -13,17 +13,9 @@ API_PROJECT := backend/DVLD.API/DVLD.API.csproj
 UNIT_TEST_PROJECT := backend/tests/DVLD.Business.Tests/DVLD.Business.Tests.csproj
 API_TEST_PROJECT := backend/tests/DVLD.API.Tests/DVLD.API.Tests.csproj
 INTEGRATION_TEST_PROJECT := backend/tests/DVLD.Data.IntegrationTests/DVLD.Data.IntegrationTests.csproj
-DB_UPDATES := database/init/02-person-national-number-index.sql \
-	database/init/03-user-person-index.sql \
-	database/init/04-refresh-tokens.sql \
-	database/init/05-application-types.sql \
-	database/init/06-license-classes.sql \
-	database/init/07-license-constraints.sql \
-	database/init/08-remaining-controller-features.sql \
-	database/init/09-missing-dvld-features.sql
 
 .PHONY: help restore build run watch test test-unit test-integration test-api clean \
-	docker-build docker-up docker-down docker-logs docker-ps db-up db-shell db-update jwt-key
+	docker-build docker-up docker-down docker-logs docker-ps db-up db-shell jwt-key
 
 help: ## Show available commands (default)
 	@awk 'BEGIN { FS = ":.*## "; printf "Usage: make <target> [CONFIGURATION=Release]\n\n" } /^[a-zA-Z0-9_-]+:.*## / { printf "  %-20s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -77,12 +69,6 @@ db-up: ## Start PostgreSQL and wait until it is healthy
 
 db-shell: ## Open psql in the running database container
 	$(COMPOSE) exec database sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-
-db-update: ## Apply scripts 02-09 to an existing running database
-	@for sql_file in $(DB_UPDATES); do \
-		printf 'Applying %s\n' "$$sql_file"; \
-		$(COMPOSE) exec -T database sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < "$$sql_file"; \
-	done
 
 jwt-key: ## Generate a signing key to save as JWT_SIGNING_KEY in .env
 	@openssl rand -base64 48

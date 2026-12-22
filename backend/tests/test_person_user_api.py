@@ -302,7 +302,7 @@ class PersonUserApiTests(unittest.TestCase):
     def application_body(self, person_id, user_id):
         status, types, _ = self.call("GET", "/api/application-types", headers=self.staff_headers())
         self.assertEqual(200, status, types)
-        self.assertTrue(types, "Initialize the development application type with make db-update")
+        self.assertTrue(types, "Initialize a fresh development database with make docker-up")
         return {"applicantPersonId": person_id, "applicationTypeId": types[0]["id"],
                 "createdByUserId": user_id, "status": 1}, types[0]
 
