@@ -9,6 +9,8 @@ public class User
 
     public string PasswordHash { get; set; } = string.Empty;
 
+    public string Role { get; set; } = "Employee";
+
     public bool IsActive { get; set; } = true;
 
     public Person Person { get; set; } = null!;

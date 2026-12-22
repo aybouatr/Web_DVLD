@@ -1,317 +1,275 @@
-# DVLD — Person, User, Applications, and Authentication
+# DVLD – Driving & Vehicle License Department
 
-Person, User, and Application are implemented across the three backend layers:
+## 📖 Project Overview
 
-| Layer | Person | User | Application |
+DVLD is a driving license management system designed to help licensing
+departments manage drivers, applications, driving tests, and licenses
+in one centralized platform.
+
+The main goal is to simplify administrative work, reduce human errors,
+prevent duplicate records, and make it easier to track the complete
+history of every driver.
+
+> 🚧 Project Status: In Development
+
+The [requirements reference](docs/DVLD_REQUIREMENTS.md) records the supplied PDF
+and the user's confirmed decisions for future feature work.
+
+## 🎯 Project Objectives
+
+- Simplify driving license management.
+- Centralize driver information.
+- Reduce manual administrative work.
+- Prevent duplicate applications and records.
+- Ensure applicants meet licensing requirements.
+- Maintain a complete history of driver activities.
+
+## 🚗 Main Services
+
+The system is designed to provide seven main services.
+
+| Service | Description |
+|---------|-------------|
+| First License | Issue a driving license for the first time. |
+| Retake Test | Schedule another attempt after failing a test. |
+| License Renewal | Renew an expired driving license. |
+| Lost License | Replace a lost driving license. |
+| Damaged License | Replace a damaged driving license. |
+| License Release | Release a detained license after paying the fine. |
+| International License | Issue an international driving license. |
+
+## 📋 How It Works
+
+Imagine a person named Amine wants to get his first driving license.
+
+### 1. Registration
+
+An employee searches for Amine using his national ID.
+
+If he is not registered, the employee creates a new personal record.
+
+### 2. Application
+
+Amine chooses the license class he wants and pays the required
+application fee.
+
+The system checks his eligibility and prevents duplicate applications.
+
+### 3. Driving Tests
+
+Amine must successfully complete three tests in order.
+
+- **Vision Test** – Check his eyesight.
+- **Theory Test** – Evaluate his knowledge of traffic rules.
+- **Practical Test** – Evaluate his driving skills.
+
+If he fails a test, he can schedule another attempt.
+
+### 4. License Issuance
+
+After passing all required tests and meeting all conditions,
+Amine receives his driving license.
+
+His driver record is created, and his license history is maintained
+for future services.
+
+## 🚙 License Classes
+
+The system supports seven different driving license classes.
+
+| Class | Vehicle Type | Minimum Age | Validity |
+|-------|--------------|-------------|----------|
+| 1 | Small Motorcycles | 18 | 5 Years |
+| 2 | Heavy Motorcycles | 21 | 5 Years |
+| 3 | Regular Cars | 18 | 10 Years |
+| 4 | Commercial Cars | 21 | 10 Years |
+| 5 | Agricultural Vehicles | 21 | 10 Years |
+| 6 | Small and Medium Buses | 21 | 10 Years |
+| 7 | Trucks and Heavy Vehicles | 21 | 10 Years |
+
+## 🧩 Main Features
+
+### People Management
+
+- Register new people.
+- Update personal information.
+- Search by national ID.
+- Prevent duplicate records.
+
+### Application Management
+
+- Create and manage applications.
+- Track application status.
+- Manage application fees.
+- View application history.
+
+### Driving Test Management
+
+- Schedule test appointments.
+- Record test results.
+- Manage failed tests and retakes.
+- Track previous attempts.
+
+### License Management
+
+- Issue new driving licenses.
+- Renew expired licenses.
+- Replace lost or damaged licenses.
+- Manage international licenses.
+- View complete license history.
+
+### License Detention
+
+- Detain driving licenses.
+- Record fines and detention reasons.
+- Release licenses after payment.
+- Maintain detention history.
+
+### Staff Management
+
+- Manage employee accounts.
+- Assign Admin or Employee roles.
+- Activate or deactivate accounts.
+- Track employee activities.
+
+## 👥 User Roles
+
+| Role | Responsibilities |
+|------|------------------|
+| Admin | Manage staff accounts and system settings. |
+| Employee | Manage applicants, tests, applications, and licenses. |
+
+User management is Admin-only. Administrators may assign the existing Admin or
+Employee role; public registration always creates an Employee account. The
+project uses these two roles rather than granular permissions.
+
+## Application Types Backend
+
+Application types use `ApplicationTypesController → IApplicationTypeService /
+ApplicationTypeService → IApplicationTypeRepository / ApplicationTypeRepository
+→ DvldDbContext`. Each endpoint handles its own exceptions with `try/catch`.
+Application Types handles request validation locally and returns only the HTTP
+status code for errors, with an empty response body. This controller has no logger
+dependency. Other controllers keep their existing error-response format.
+
+| Method | Route | Access | Success |
 | --- | --- | --- | --- |
-| API | `PeopleController` | `UsersController` | `ApplicationsController` |
-| Business | `IPersonService`, `PersonService`, request/response DTOs | `IUserService`, `UserService`, request/response DTOs | `IApplicationService`, `ApplicationService`, request/response DTOs |
-| Data | `IPersonRepository`, `PersonRepository`, entity/configuration | `IUserRepository`, `UserRepository`, entity/configuration | `IApplicationRepository`, `ApplicationRepository`, entity/configuration |
+| GET | `/api/application-types` | Admin or Employee | `200`, list ordered by ID |
+| GET | `/api/application-types/{id}` | Admin or Employee | `200`, type details |
+| PUT | `/api/application-types/{id}` | Admin | `204`, title and fees updated |
 
-Requests follow `Controller → Service → Repository → DvldDbContext → PostgreSQL`.
-DTO attributes handle required fields, lengths, email format, and numeric ranges.
-`[ApiController]` automatically returns HTTP 400 for invalid fields before calling
-the service. Services expect field-valid DTOs and check business rules with simple
-`if` statements: birth dates, duplicates, existing countries/people, and password
-hashing constraints. These rules throw clear exceptions before changing tracked
-entities. Repositories handle queries and persistence. Dependency injection is configured in
-`backend/DVLD.API/Extensions/ServiceCollectionExtensions.cs`.
-
-## Routes
-
-Each resource supports the same operations:
-
-| Method | Person route | User route | Success |
-| --- | --- | --- | --- |
-| GET | `/api/people` | `/api/users` | `200`, list ordered by ID |
-| GET | `/api/people/{id}` | `/api/users/{id}` | `200`, one record |
-| POST | `/api/people` | `/api/users` | `201`, response and `Location` header |
-| PUT | `/api/people/{id}` | `/api/users/{id}` | `204` |
-| DELETE | `/api/people/{id}` | `/api/users/{id}` | `204` |
-
-POST and PUT use the same request DTO for each resource. PUT replaces all
-editable fields, including the user's password. IDs come from the URL/database.
-Examples are in `backend/DVLD.API/DVLD.API.http`.
-
-## Create a person
+PUT replaces both editable fields. The type ID comes from the route:
 
 ```json
 {
-  "nationalNo": "MA-100001",
-  "firstName": "Amine",
-  "lastName": "Bennani",
-  "dateOfBirth": "1995-06-15",
-  "address": "10 Example Street",
-  "gender": true,
-  "email": "amine@example.test",
-  "phone": "0612345678",
-  "nationalityCountryId": 1,
-  "imagePath": null
+  "title": "Renew driving license",
+  "fees": 10
 }
 ```
 
-`dateOfBirth` uses `YYYY-MM-DD`; it must be supplied and cannot be in the future
-or `0001-01-01`. `gender` must be supplied: `true` means male, `false` means female.
-Email and image path are optional. Required text is trimmed; a national number
-must be unique after trimming (comparison is case-sensitive).
+Titles are trimmed and must contain 1–150 characters. Fees are required, must be
+nonnegative and at most `99999999.9999`, and may have at most four decimal places.
+Invalid input returns `400`, a missing type returns `404`, unauthenticated calls
+return `401`, and employees attempting an edit receive `403`. The seven service
+types are seeded; the API exposes viewing and editing rather than adding or
+deleting catalog entries.
 
-The country must already exist. The development SQL seeds countries 1 (Egypt),
-2 (United States), and 3 (Germany). It does not seed people or users.
+| ID | Application type | Initial fee |
+| --- | --- | --- |
+| 1 | New local driving license | $5 |
+| 2 | Renew driving license | $10 |
+| 3 | Replace lost driving license | $20 |
+| 4 | Replace damaged driving license | $20 |
+| 5 | Release detained driving license | $5, plus the detention fine |
+| 6 | Issue international driving license | $20 |
+| 7 | Retake failed test | $5, plus the test fee |
 
-The entity preserves the existing database columns: `Id` maps to `PersonID`,
-`NationalNO` to `NationalNo`, `FK_NationalityCountry` to `NationalityCountryID`,
-and gender to `Gendor`, where male is 1 and female is 2.
+These defaults use the detailed amounts confirmed by the user. Reapplying
+`database/init/05-application-types.sql` preserves existing IDs, titles, and fees.
+Changing a type's fee affects new applications; `PaidFees` on earlier applications
+keeps the amount originally paid.
 
-## Create a user
+Successful type-list views, detail views, and edits are recorded in `ActivityLogs`
+with the authenticated user ID, action, optional type ID, and UTC timestamp. An
+edit and its activity record commit together. Historical actor IDs are retained
+after account deletion. Service actions, including authentication, people,
+applications, tests, documents, licenses, and administration are also audited.
+Administrators can query activity history by actor, action, record ID, and UTC
+date range at `GET /api/activity-history`.
 
-Create the person first, then use the returned ID:
-
-```json
-{
-  "personId": 2,
-  "userName": "amine",
-  "password": "Example-password-123",
-  "isActive": true
-}
-```
-
-A user links to an existing person through `personId`; do not send a nested
-`person` request. Each person can have at most one user account. Usernames are
-trimmed, must contain 3–40 characters, and must be unique (case-sensitive).
-
-Passwords are required on both POST and PUT, must contain 8–72 characters and
-at most 72 UTF-8 bytes, and cannot contain null characters. Passwords are hashed
-with BCrypt before saving. Passwords and hashes are excluded from responses.
-`isActive` defaults to `true`; explicitly send `false` to deactivate an account.
-
-User responses include the linked person:
-
-```json
-{
-  "id": 2,
-  "personId": 2,
-  "userName": "amine",
-  "isActive": true,
-  "person": {
-    "id": 2,
-    "nationalNo": "MA-100001",
-    "firstName": "Amine",
-    "lastName": "Bennani",
-    "dateOfBirth": "1995-06-15",
-    "address": "10 Example Street",
-    "gender": true,
-    "email": "amine@example.test",
-    "phone": "0612345678",
-    "nationalityCountryId": 1,
-    "imagePath": null
-  }
-}
-```
-
-Deleting a user keeps the person. Deleting a person linked to a user is blocked;
-delete the user first. Other existing database references can also block deletion.
-
-## Applications
-
-Applications use the same CRUD routes as People and Users:
-`GET/POST /api/applications` and `GET/PUT/DELETE /api/applications/{id}`.
-Create the applicant person and creator user first, then submit:
-
-```json
-{
-  "applicantPersonId": 2,
-  "applicationTypeId": 1,
-  "createdByUserId": 2,
-  "status": 1
-}
-```
-
-The applicant, application type, and creator user must exist. Status values are
-`1 = New`, `2 = Canceled`, and `3 = Completed`. New applications must start with
-status `1`; use PUT to change their status or other editable fields.
-
-The server sets `applicationDate` and `lastStatusDate`, and copies the selected
-type's fee into `paidFees`. Responses include the type title. Dates are returned
-in UTC with second precision to match the existing database columns. Updates
-preserve the creation date; the status date changes only when the status changes.
-The original paid fee is preserved when the type stays the same, even if the
-type's configured fee changes later. Selecting another type copies its fee.
-
-Use `GET /api/application-types` or `GET /api/application-types/{id}` to see
-available types and fees. Script `05-application-types.sql` adds one development
-sample: type `1`, "New local driving license", with a sample fee of `20.0000`.
-It preserves an existing type with that ID. Type management is currently read-only.
-
-Deleting an application keeps its applicant, creator user, and type. Related
-license/test records can block deletion with HTTP `409`. An application also
-prevents deletion of its referenced applicant, creator user, and type.
-Application management routes follow the existing public CRUD setup.
-
-## Errors and corrections
-
-Errors use `application/problem+json` with an HTTP status and a clear message:
-
-| Status | Meaning |
-| --- | --- |
-| 400 | Invalid fields, password, birth date, country, or selected person |
-| 401 | Incorrect credentials, inactive account, or invalid/expired/revoked token |
-| 404 | The requested record does not exist |
-| 409 | Duplicate national number/username, a person already has a user, or a record is referenced |
-| 500 | Unexpected failure; internal details are logged rather than returned |
-
-The implementation fixes these original issues:
-
-- User validation was empty, and no password was accepted or hashed.
-- The request required both a person ID and a nested person without using the nested data.
-- User responses declared person details but did not load or populate them.
-- Username validation allowed 50 characters while PostgreSQL allows 40.
-- EF's username index name differed from the existing SQL index.
-- EF declared one user per person, but the SQL database lacked the unique index.
-- User controller errors used plain strings, and middleware described every error as a person error.
-- Repositories exposed list methods without corresponding services/API routes.
-- The Dockerfile restored the solution before copying its test projects; it now restores the API project and its dependencies.
-
-## Authentication
-
-`AuthController → IAuthService/AuthService → IUserRepository/IRefreshTokenRepository`
-implements authentication for existing users. Create a person and a user first.
-
-| Method | Route | Body / header | Success |
-| --- | --- | --- | --- |
-| POST | `/api/auth/login` | `{"userName":"amine","password":"Example-password-123"}` | `200`, token pair |
-| POST | `/api/auth/refresh` | `{"refreshToken":"<latest refresh token>"}` | `200`, new token pair |
-| POST | `/api/auth/logout` | `{"refreshToken":"<latest refresh token>"}` | `204` |
-| GET | `/api/auth/me` | `Authorization: Bearer <access token>` | `200`, current user and person |
-
-Token responses include `accessToken`, `accessTokenExpiresAt`, `refreshToken`,
-`refreshTokenExpiresAt`, `tokenType`, `userId`, and `userName`. Times are UTC.
-Access tokens last 15 minutes; refresh tokens last 7 days, configurable under `Jwt`.
-Login trims the username and preserves the password exactly. Unknown usernames,
-incorrect passwords, and inactive users produce the same credentials error.
-
-Refresh tokens are random 48-byte values returned as 64-character Base64 strings.
-Only their SHA-256 hashes are stored. Each refresh atomically revokes the old
-token and inserts a replacement. Always replace both tokens in the client after
-refreshing. Expired/revoked tokens and simultaneous reuse return `401`; only one
-simultaneous refresh can succeed. Logout is idempotent and revokes the supplied
-refresh token. Other sessions remain active. Already issued access tokens remain
-valid until expiration; deactivated/deleted users cannot authenticate or refresh.
-Password changes do not currently revoke existing sessions.
-
-`/api/auth/me` requires authentication. The existing People/User CRUD routes remain
-public; apply `[Authorize]` with appropriate permissions before exposing those
-management routes to untrusted clients. In Swagger, use **Authorize** and paste
-only the access token, then try `/api/auth/me`.
-
-Development uses the explicitly development-only key in `appsettings.Development.json`.
-For other environments, supply a random secret of at least 32 UTF-8 bytes through
-`Jwt__SigningKey`. The API validates JWT configuration at startup and refuses a
-missing/short key. Use HTTPS when transferring credentials and tokens.
-
-## Run
-
-### Make commands
-
-Run these commands from `Web_DVLD` (or use `make -C Web_DVLD <target>` from
-the workspace directory). GNU Make and the .NET 10 SDK are required for local
-development; Docker Compose is required for Docker commands and integration tests.
+For an existing database, apply the catalog and activity-table update before
+using these endpoints:
 
 ```sh
-make help                          # List all commands
-make build                         # Restore dependencies and build
-make run                           # Run the local API
-make watch                         # Run with automatic reload
-make test-unit                     # Business tests without Docker
-make test                          # All .NET tests, including PostgreSQL containers
-make test-api API_URL=http://localhost:5185  # HTTP tests against a disposable API
-make build CONFIGURATION=Release   # Override the default Debug configuration
+make db-update
 ```
 
-For Docker, first run `make jwt-key` and save the output in the existing `.env`
-file as `JWT_SIGNING_KEY=<generated key>`, or export `JWT_SIGNING_KEY` in your
-shell. Compose requires this setting for all its commands.
+This requires the database to be running and Docker Compose environment variables
+to be configured. Alternatively, execute `database/init/05-application-types.sql`
+against the existing database. New databases run it automatically through Docker
+initialization. The API performs no schema changes at startup.
 
-```sh
-make docker-up      # Build and start the API and database
-make docker-logs    # Follow service logs
-make docker-ps      # Show service status
-make docker-down    # Stop services; database data is retained
-make db-up          # Start only PostgreSQL for local API development
-make db-shell       # Open PostgreSQL's interactive console
-make db-update      # Apply scripts 02-05 to an existing running database
-```
+Use an existing Admin account and log in again after a database role change.
+HTTP examples are in `backend/DVLD.API/DVLD.API.http`. Optional admin HTTP tests
+use `DVLD_TEST_ADMIN_USER` and `DVLD_TEST_ADMIN_PASSWORD` for a disposable API.
 
-`make db-update` uses the database container's configured user and database name.
-It stops at the first SQL error. `make test-api` requires an explicit API URL;
-the optional `DVLD_TEST_JWT_SIGNING_KEY` setting described below still applies.
+## Remaining Controller Backend
 
-### Direct commands
+The driver, test, license-class, detention, and international-license controllers use
+the Controller → Service → Repository layers and return simple HTTP status
+codes for errors. Apply `make db-update` to update an existing database; new
+databases apply the scripts automatically.
 
-From `Web_DVLD`:
+| Controller | Main routes | Notes |
+| --- | --- | --- |
+| Licenses | `GET /api/licenses`, `GET /api/licenses/{id}`, `POST /api/licenses/issue/{applicationNumber}`, `POST /api/licenses/{licenseNumber}/renewal-applications`, `POST /api/licenses/renewals/{applicationNumber}/issue`, `POST /api/licenses/{licenseNumber}/replacement` | Renewal requires surrender, an expired license, and a passed vision test. Lost replacements are blocked during detention; damaged replacements require surrender. |
+| License classes | `GET /api/license-classes`, `GET /api/license-classes/{id}`, `PUT /api/license-classes/{id}` | Seven fixed classes; Admin updates age, validity, and class fee. |
+| Test types | `GET /api/test-types`, `GET /api/test-types/{id}`, `PUT /api/test-types/{id}/fees`, `PUT /api/test-types/3/license-classes/{classId}/fee` | Types are fixed. Vision/theory fees start at the documented $10/$20; practical fees are configured per class, with no invented defaults. |
+| Test appointments | `GET /api/test-appointments`, `GET /api/test-appointments/{id}`, `POST /api/test-appointments` | Enforces vision → theory → practical prerequisites and prevents multiple pending appointments for a test. Failed tests can be retaken with a new application. |
+| Test results | `GET /api/tests`, `GET /api/tests/{id}`, `POST /api/tests` | One result per appointment; theory score is recorded from 0 to 100. No passing-score threshold is assumed. |
+| Detentions | `GET /api/detentions`, `GET /api/detentions/{id}`, `POST /api/detentions`, `POST /api/detentions/{id}/release` | Release records a completed application charging the configured release fee plus the fine. |
+| Drivers | `GET /api/drivers`, `GET /api/drivers/{id}` | Admin/Employee read-only lookup; optionally filter by `nationalNo`. Includes the driver's license history. Driver records are created during first license issuance. |
+| International licenses | `GET /api/international-licenses`, `POST /api/international-licenses`, `PATCH /api/international-licenses/{id}/cancel`, `GET/PUT /api/international-licenses/settings` | Requires an eligible, non-detained class 3 license. Validity has no default; Admin must configure it before issue. |
+| Person documents | `GET/POST /api/people/{personId}/documents`, `GET /api/person-documents/{id}`, `PATCH /api/person-documents/{id}/review` | Stores document metadata/references only; identity and training documents must be verified before test booking. |
+| Activity history | `GET /api/activity-history` | Admin-only. Optional filters: `userId`, `action`, `recordId`, `from`, and `to`. |
 
-```sh
-export JWT_SIGNING_KEY="$(openssl rand -base64 48)"
-docker compose up -d database
-```
+Practical-test fees are stored per license class, and international-license
+validity is stored as an unset setting until configured by an Admin. The new
+database script is `database/init/08-remaining-controller-features.sql`.
+The renewal, replacement, and activity-history endpoints are included in the
+layered license API. Examples for the routes are in
+`backend/DVLD.API/DVLD.API.http`.
 
-A new database automatically runs all scripts under `database/init`.
-For an **existing database volume**, apply these scripts once:
+## 📌 Key Business Rules
 
-```sh
-docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/02-person-national-number-index.sql
-docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/03-user-person-index.sql
-docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/04-refresh-tokens.sql
-docker compose exec -T database psql -U dvld -d dvld -v ON_ERROR_STOP=1 < database/init/05-application-types.sql
-```
+- Each person must have a unique national ID.
+- An applicant must meet the minimum required age.
+- A person cannot have two unfinished applications of the same type.
+- A person cannot obtain another first-time license in the same class.
+- Driving tests must be passed in the required order.
+- A failed test must be booked and paid for again.
+- A driver cannot have two active international licenses.
+- A detained license can only be released after paying the fine.
 
-Adjust the database/user if configured differently. Existing duplicate national
-numbers or user person IDs must be resolved before creating their unique indexes.
-The API does not automatically change an existing schema on startup.
+## 🛠️ Development Progress
 
-```sh
-docker compose up -d --build backend
-```
+- [x] People Management
+- [x] User Management
+- [x] Authentication
+- [x] Basic Application Management
+- [x] Application Type Management
+- [x] Driving Test Management
+- [x] Initial Driving License Management
+- [ ] License Renewal and Replacement
+- [x] International License Management
+- [x] License Detention and Release
+- [ ] Activity History
 
-Swagger: `http://localhost:8080/swagger` in Development mode.
-Rebuild the backend image after source changes.
+## 🎯 Project Vision
 
-To run locally against Docker's database:
+Build a reliable and easy-to-use platform that manages the complete
+lifecycle of a driving license, from the first application to renewal,
+replacement, and release after detention.
 
-```sh
-dotnet run --project backend/DVLD.API --launch-profile http
-```
-
-Local Swagger: `http://localhost:5185/swagger`. Expand **People** to create a
-person, copy its ID, then expand **Users** to create the account.
-
-## Verification
-
-```sh
-dotnet build backend/DVLD.sln
-dotnet test backend/DVLD.sln
-```
-
-Business tests cover business rules, duplicate detection, password hashing, DTO
-mapping, updates, deletion, and failed updates leaving existing values intact.
-Data integration tests require Docker and use a disposable PostgreSQL container
-initialized from the real SQL scripts. They verify persistence, eager loading,
-unique indexes, foreign keys, deletion behavior, atomic refresh rotation,
-concurrent refresh attempts, and rollback when a replacement cannot be saved.
-Authentication business tests verify JWT signatures/claims, hashing, expiration,
-inactive users, token reuse, and logout.
-Application tests verify reference validation, initial status, historical fees,
-status dates, database mappings, and failed updates leaving existing data intact.
-
-HTTP tests use Python's standard library. Run against a **disposable** running
-API/database in Development mode:
-
-```sh
-DVLD_TEST_API_URL=http://localhost:5185 python3 -m unittest discover -s backend/tests -p 'test_*_api.py' -v
-```
-
-They cover CRUD for all three resources, list endpoints, validation, problem responses,
-Swagger, related-record deletion, and simultaneous requests with duplicate
-usernames or person IDs, plus login, refresh, logout, and authenticated requests.
-Set `DVLD_TEST_JWT_SIGNING_KEY` to the disposable API's signing key to also test
-correctly signed JWTs with an invalid issuer, audience, expiration, or subject.
-Test records are cleaned up after each test.
+The project simulates the real-world administrative operations of a
+driving license department.

@@ -12,6 +12,13 @@ public class Application
     public DateTime LastStatusDate { get; set; }
     public decimal PaidFees { get; set; }
     public int CreatedByUserId { get; set; }
+    public int? RelatedApplicationId { get; set; }
+    public int? RelatedLicenseId { get; set; }
 
+    public Person ApplicantPerson { get; set; } = null!;
     public ApplicationType ApplicationType { get; set; } = null!;
+    public LocalDrivingLicenseApplication? LocalDrivingLicenseApplication { get; set; }
+    public Application? RelatedApplication { get; set; }
+    public ICollection<Application> RelatedApplications { get; set; } = new List<Application>();
+    public License? RelatedLicense { get; set; }
 }

@@ -10,9 +10,11 @@ namespace DVLD.Business.Tests;
 public class ApplicationServiceTests
 {
     private readonly ApplicationTestRepository _repository = new();
+    private readonly ActivityLogTestRepository _activityLogs = new();
     private readonly ApplicationService _service;
 
-    public ApplicationServiceTests() => _service = new ApplicationService(_repository);
+    public ApplicationServiceTests() =>
+        _service = new ApplicationService(_repository, _activityLogs, TimeProvider.System);
 
     private static ApplicationRequest Request() => new()
     {
@@ -24,7 +26,7 @@ public class ApplicationServiceTests
     [Fact]
     public async Task Create_StartsNew_UsesTypeFee_AndSetsServerDates()
     {
-        var response = await _service.CreateAsync(Request());
+        var response = await _service.CreateAsync(Request(), actingUserId: 7);
         var stored = Assert.Single(_repository.Applications);
 
         Assert.Equal(ApplicationStatus.New, response.Status);
@@ -48,7 +50,7 @@ public class ApplicationServiceTests
         request.ApplicationTypeId = typeId;
         request.CreatedByUserId = userId;
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, actingUserId: 7));
         Assert.Empty(_repository.Applications);
         Assert.Equal(0, _repository.SaveCount);
     }
@@ -60,21 +62,21 @@ public class ApplicationServiceTests
     {
         var request = Request();
         request.Status = status;
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, actingUserId: 7));
         Assert.Empty(_repository.Applications);
     }
 
     [Fact]
     public async Task Update_KeepsOriginalFeeAndDates_WhenTypeAndStatusStayTheSame()
     {
-        var created = await _service.CreateAsync(Request());
+        var created = await _service.CreateAsync(Request(), actingUserId: 7);
         _repository.Types[0].Fees = 50m;
         var request = Request();
         request.ApplicantPersonId = 2;
 
-        await _service.UpdateAsync(created.Id, request);
+        await _service.UpdateAsync(created.Id, request, actingUserId: 7);
 
-        var response = await _service.GetByIdAsync(created.Id);
+        var response = await _service.GetByIdAsync(created.Id, actingUserId: 7);
         Assert.Equal(2, response.ApplicantPersonId);
         Assert.Equal(created.PaidFees, response.PaidFees);
         Assert.Equal(created.ApplicationDate, response.ApplicationDate);
@@ -84,7 +86,7 @@ public class ApplicationServiceTests
     [Fact]
     public async Task Update_ChangesStatusDate_AndUsesFeeOfNewType()
     {
-        var created = await _service.CreateAsync(Request());
+        var created = await _service.CreateAsync(Request(), actingUserId: 7);
         var stored = _repository.Applications[0];
         stored.LastStatusDate = stored.LastStatusDate.AddDays(-1);
         var previousStatusDate = stored.LastStatusDate;
@@ -92,9 +94,9 @@ public class ApplicationServiceTests
         request.Status = ApplicationStatus.Completed;
         request.ApplicationTypeId = 2;
 
-        await _service.UpdateAsync(created.Id, request);
+        await _service.UpdateAsync(created.Id, request, actingUserId: 7);
 
-        var response = await _service.GetByIdAsync(created.Id);
+        var response = await _service.GetByIdAsync(created.Id, actingUserId: 7);
         Assert.Equal(ApplicationStatus.Completed, response.Status);
         Assert.Equal(7.5m, response.PaidFees);
         Assert.Equal("Renew driving license", response.ApplicationTypeTitle);
@@ -107,16 +109,17 @@ public class ApplicationServiceTests
     [InlineData(3, (ApplicationStatus)99)]
     public async Task InvalidUpdate_DoesNotChangeTrackedApplication(int userId, ApplicationStatus status)
     {
-        var created = await _service.CreateAsync(Request());
+        var created = await _service.CreateAsync(Request(), actingUserId: 7);
         var request = Request();
         request.ApplicantPersonId = 2;
         request.ApplicationTypeId = 2;
         request.CreatedByUserId = userId;
         request.Status = status;
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => _service.UpdateAsync(created.Id, request));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _service.UpdateAsync(created.Id, request, actingUserId: 7));
 
-        var response = await _service.GetByIdAsync(created.Id);
+        var response = await _service.GetByIdAsync(created.Id, actingUserId: 7);
         Assert.Equal(created.ApplicantPersonId, response.ApplicantPersonId);
         Assert.Equal(created.ApplicationTypeId, response.ApplicationTypeId);
         Assert.Equal(created.Status, response.Status);
@@ -126,12 +129,12 @@ public class ApplicationServiceTests
     }
 
     [Fact]
-    public async Task MissingApplication_AndMissingType_ReturnNotFound()
+    public async Task MissingApplication_OperationsReturnNotFound()
     {
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.GetByIdAsync(99));
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.UpdateAsync(99, Request()));
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.DeleteAsync(99));
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.GetTypeByIdAsync(99));
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.GetByIdAsync(99, actingUserId: 7));
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            _service.UpdateAsync(99, Request(), actingUserId: 7));
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.DeleteAsync(99, actingUserId: 7));
     }
 
     private sealed class ApplicationTestRepository : IApplicationRepository
@@ -144,14 +147,34 @@ public class ApplicationServiceTests
         };
         public int SaveCount { get; private set; }
 
-        public Task<List<Application>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Applications.OrderBy(application => application.Id).ToList());
+        public Task<List<Application>> GetAllAsync(
+            int? applicationNumber,
+            string? nationalNo,
+            ApplicationStatus? status,
+            CancellationToken cancellationToken = default)
+        {
+            var applications = Applications.AsEnumerable();
+            if (applicationNumber.HasValue)
+            {
+                applications = applications.Where(application => application.Id == applicationNumber);
+            }
+
+            if (nationalNo is not null)
+            {
+                applications = applications.Where(application =>
+                    application.ApplicantPerson.NationalNO == nationalNo);
+            }
+
+            if (status.HasValue)
+            {
+                applications = applications.Where(application => application.Status == status);
+            }
+
+            return Task.FromResult(applications.OrderBy(application => application.Id).ToList());
+        }
 
         public Task<Application?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Applications.SingleOrDefault(application => application.Id == id));
-
-        public Task<List<ApplicationType>> GetTypesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Types);
 
         public Task<ApplicationType?> GetTypeByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Types.SingleOrDefault(type => type.Id == id));
@@ -161,6 +184,17 @@ public class ApplicationServiceTests
 
         public Task<bool> UserExistsAsync(int userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(userId == 3);
+
+        public Task<bool> HasUnfinishedApplicationAsync(
+            int personId,
+            int applicationTypeId,
+            int? excludedApplicationId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Applications.Any(application =>
+                application.ApplicantPersonId == personId
+                && application.ApplicationTypeId == applicationTypeId
+                && application.Status == ApplicationStatus.New
+                && application.Id != excludedApplicationId));
 
         public void Add(Application application)
         {
@@ -172,4 +206,5 @@ public class ApplicationServiceTests
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(++SaveCount);
     }
+
 }

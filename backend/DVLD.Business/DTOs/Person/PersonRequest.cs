@@ -12,6 +12,12 @@ public class PersonRequest
     public string FirstName { get; set; } = string.Empty;
 
     [Required, StringLength(20)]
+    public string SecondName { get; set; } = string.Empty;
+
+    [Required, StringLength(20)]
+    public string ThirdName { get; set; } = string.Empty;
+
+    [Required, StringLength(20)]
     public string LastName { get; set; } = string.Empty;
 
     [Required]

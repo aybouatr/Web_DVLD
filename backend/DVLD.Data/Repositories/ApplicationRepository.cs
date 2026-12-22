@@ -1,5 +1,6 @@
 using DVLD.Data.Context;
 using DVLD.Data.Entities;
+using DVLD.Data.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace DVLD.Data.Repositories;
@@ -13,28 +14,41 @@ public class ApplicationRepository : IApplicationRepository
         _context = context;
     }
 
-    public Task<List<Application>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<List<Application>> GetAllAsync(
+        int? applicationNumber,
+        string? nationalNo,
+        ApplicationStatus? status,
+        CancellationToken cancellationToken = default)
     {
-        return _context.Applications
+        var query = _context.Applications
             .AsNoTracking()
             .Include(application => application.ApplicationType)
-            .OrderBy(application => application.Id)
-            .ToListAsync(cancellationToken);
+            .Include(application => application.ApplicantPerson)
+            .AsQueryable();
+        if (applicationNumber.HasValue)
+        {
+            query = query.Where(application => application.Id == applicationNumber.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(nationalNo))
+        {
+            query = query.Where(application =>
+                application.ApplicantPerson.NationalNO == nationalNo);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(application => application.Status == status.Value);
+        }
+
+        return query.OrderBy(application => application.Id).ToListAsync(cancellationToken);
     }
 
     public Task<Application?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        // Tracked so the service can update the entity and save its changes.
         return _context.Applications
             .Include(application => application.ApplicationType)
             .FirstOrDefaultAsync(application => application.Id == id, cancellationToken);
-    }
-
-    public Task<List<ApplicationType>> GetTypesAsync(CancellationToken cancellationToken = default)
-    {
-        return _context.ApplicationTypes.AsNoTracking()
-            .OrderBy(type => type.Id)
-            .ToListAsync(cancellationToken);
     }
 
     public Task<ApplicationType?> GetTypeByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -51,6 +65,18 @@ public class ApplicationRepository : IApplicationRepository
     {
         return _context.Users.AnyAsync(user => user.Id == userId, cancellationToken);
     }
+
+    public Task<bool> HasUnfinishedApplicationAsync(
+        int personId,
+        int applicationTypeId,
+        int? excludedApplicationId,
+        CancellationToken cancellationToken = default) =>
+        _context.Applications.AnyAsync(application =>
+            application.ApplicantPersonId == personId
+            && application.ApplicationTypeId == applicationTypeId
+            && application.Status == ApplicationStatus.New
+            && (!excludedApplicationId.HasValue || application.Id != excludedApplicationId.Value),
+            cancellationToken);
 
     public void Add(Application application) => _context.Applications.Add(application);
 

@@ -29,7 +29,8 @@ class PersonUserApiTests(unittest.TestCase):
             return response.status, json.loads(raw) if raw else None, response.headers
 
     def person_body(self):
-        return {"nationalNo": uuid.uuid4().hex[:16], "firstName": "Amine", "lastName": "Bennani",
+        return {"nationalNo": uuid.uuid4().hex[:16], "firstName": "Amine", "secondName": "Mohamed",
+                "thirdName": "Ali", "lastName": "Bennani",
                 "dateOfBirth": "1995-06-15", "gender": False, "address": "10 Example Street",
                 "phone": "0612345678", "email": None, "imagePath": None, "nationalityCountryId": 1}
 
@@ -53,6 +54,20 @@ class PersonUserApiTests(unittest.TestCase):
         self.addCleanup(self.cleanup_record, f'/api/users/{response["id"]}')
         return body, response
 
+    def staff_headers(self):
+        if not hasattr(self, "_staff_auth"):
+            _, person = self.person()
+            credentials, _ = self.user(person["id"])
+            tokens = self.login(credentials)
+            self._staff_auth = {"Authorization": "Bearer " + tokens["accessToken"]}
+        return self._staff_auth
+
+    def list_people(self):
+        status, people, _ = self.call("GET", "/api/people",
+                                      headers=self.staff_headers())
+        self.assertEqual(200, status, people)
+        return people
+
     def cleanup_record(self, route):
         status, response, _ = self.call("DELETE", route)
         self.assertIn(status, (204, 404), response)
@@ -64,6 +79,42 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertEqual(status, body["status"])
         return body
 
+    def assert_status_only(self, result, status):
+        actual_status, body, _ = result
+        self.assertEqual(status, actual_status, body)
+        self.assertIsNone(body)
+
+    def test_framework_errors_keep_status_and_headers(self):
+        for route, status in (("/api/auth/me", 401), ("/api/missing-route", 404),
+                              ("/api/auth/login", 405)):
+            with self.subTest(route=route):
+                result = self.call("GET", route)
+                self.assertEqual(status, result[0])
+                if status == 401:
+                    self.assertIn("Bearer", result[2]["WWW-Authenticate"])
+                if status == 405:
+                    self.assertIn("POST", result[2]["Allow"])
+
+    def test_business_and_validation_errors_keep_endpoint_response_format(self):
+        for method, route, body, status in (
+                ("GET", "/api/people/2147483647", None, 404),
+                ("GET", "/api/users/2147483647", None, 404),
+                ("GET", "/api/applications/2147483647", None, 404),
+                ("GET", "/api/application-types/2147483647", None, 404),
+                ("POST", "/api/auth/login", {}, 400),
+                ("POST", "/api/auth/login", {"userName": "missing-user", "password": "Test-password-123"}, 401)):
+            with self.subTest(method=method, route=route, status=status):
+                headers = self.staff_headers() if route.startswith("/api/application-types") else None
+                result = self.call(method, route, body, headers=headers)
+                if route.startswith("/api/application-types"):
+                    self.assert_status_only(result, status)
+                    continue
+                problem = self.assert_problem(result, status)
+                self.assertEqual(route, problem["instance"])
+                self.assertTrue(problem["traceId"])
+                if status == 400:
+                    self.assertIn("errors", problem)
+
     def test_person_crud_and_list(self):
         request, person = self.person()
         route = f'/api/people/{person["id"]}'
@@ -72,7 +123,7 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertFalse(stored["gender"])
         self.assertEqual("1995-06-15", stored["dateOfBirth"])
         self.assertIsNone(stored["email"])
-        self.assertTrue(any(p["id"] == person["id"] for p in self.call("GET", "/api/people")[1]))
+        self.assertTrue(any(p["id"] == person["id"] for p in self.list_people()))
         request.update(address="Updated street", gender=True)
         self.assertEqual(204, self.call("PUT", route, request)[0])
         self.assertEqual("Updated street", self.call("GET", route)[1]["address"])
@@ -90,10 +141,11 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertNotIn("password", json.dumps(stored).lower())
         listed = next(u for u in self.call("GET", "/api/users")[1] if u["id"] == user["id"])
         self.assertEqual(person["id"], listed["person"]["id"])
-        request.update(personId=other["id"], isActive=False, password="Changed-password-123")
+        request.update(personId=other["id"], isActive=False, password="Changed-password-123", role="Admin")
         self.assertEqual(204, self.call("PUT", route, request)[0])
         stored = self.call("GET", route)[1]
         self.assertFalse(stored["isActive"])
+        self.assertEqual("Employee", stored["role"])
         self.assertEqual(other["id"], stored["person"]["id"])
         self.assertEqual(204, self.call("DELETE", route)[0])
         self.assert_problem(self.call("GET", route), 404)
@@ -130,6 +182,70 @@ class PersonUserApiTests(unittest.TestCase):
         request, _ = self.person()
         request["nationalNo"] = f' {request["nationalNo"]} '
         self.assert_problem(self.call("POST", "/api/people", request), 409)
+
+    def registration_body(self):
+        return {"person": self.person_body(), "userName": uuid.uuid4().hex,
+                "password": "Test-password-123", "isActive": True}
+
+    def test_registration_creates_person_and_user_together(self):
+        request = self.registration_body()
+        request["role"] = "Admin"
+        status, response, headers = self.call("POST", "/api/auth/register", request)
+        self.assertEqual(201, status, response)
+        self.addCleanup(self.cleanup_record, f'/api/people/{response["personId"]}')
+        self.addCleanup(self.cleanup_record, f'/api/users/{response["id"]}')
+        self.assertTrue(headers["Location"].endswith(f'/api/users/{response["id"]}'))
+        self.assertGreater(response["personId"], 0)
+        self.assertEqual("Employee", response["role"])
+        self.assertEqual(response["personId"], response["person"]["id"])
+        self.assertEqual(request["person"], {k: v for k, v in response["person"].items() if k != "id"})
+        self.assertNotIn("password", json.dumps(response).lower())
+        self.assertEqual(response, self.call("GET", f'/api/users/{response["id"]}')[1])
+        self.assertEqual(200, self.call("POST", "/api/auth/login",
+                                       {k: request[k] for k in ("userName", "password")})[0])
+
+    def test_registration_reuses_existing_person_without_overwriting(self):
+        person_request, person = self.person()
+        request = self.registration_body()
+        request["person"] = person_request | {"nationalNo": f' {person_request["nationalNo"]} ',
+                                               "firstName": "Changed"}
+        status, response, _ = self.call("POST", "/api/auth/register", request)
+        self.assertEqual(201, status, response)
+        self.addCleanup(self.cleanup_record, f'/api/users/{response["id"]}')
+        self.assertEqual(person["id"], response["personId"])
+        self.assertEqual(person, response["person"])
+        self.assertEqual(person, self.call("GET", f'/api/people/{person["id"]}')[1])
+
+    def test_registration_rejects_duplicate_username_and_person_account(self):
+        _, person = self.person()
+        user_request, _ = self.user(person["id"])
+        request = self.registration_body()
+        request["userName"] = f' {user_request["userName"]} '
+        self.assert_problem(self.call("POST", "/api/auth/register", request), 409)
+        self.assertFalse(any(p["nationalNo"] == request["person"]["nationalNo"]
+                             for p in self.list_people()))
+
+        request = self.registration_body()
+        request["person"] = {k: v for k, v in person.items() if k != "id"}
+        self.assert_problem(self.call("POST", "/api/auth/register", request), 409)
+
+    def test_registration_validates_nested_person_and_user_fields(self):
+        request = self.registration_body()
+        self.assert_problem(self.call("POST", "/api/auth/register",
+                                      {k: v for k, v in request.items() if k != "person"}), 400)
+        self.assert_problem(self.call("POST", "/api/auth/register", request | {"person": None}), 400)
+        for change in ({"firstName": " "}, {"nationalNo": " "}, {"dateOfBirth": None},
+                       {"dateOfBirth": "0001-01-01"}, {"gender": None}, {"email": "invalid-email"},
+                       {"nationalityCountryId": 2147483647}):
+            with self.subTest(change=change):
+                self.assert_problem(self.call("POST", "/api/auth/register",
+                                              request | {"person": request["person"] | change}), 400)
+        for change in ({"userName": " ab "}, {"password": "short"},
+                       {"password": "é" * 37}, {"password": "password\u0000test"}):
+            with self.subTest(change=change):
+                self.assert_problem(self.call("POST", "/api/auth/register", request | change), 400)
+        self.assertFalse(any(p["nationalNo"] == request["person"]["nationalNo"]
+                             for p in self.list_people()))
 
     def test_duplicate_user_name_and_person(self):
         _, person = self.person()
@@ -184,7 +300,7 @@ class PersonUserApiTests(unittest.TestCase):
         self.assert_problem(next(r for r in results if r[0] == 409), 409)
 
     def application_body(self, person_id, user_id):
-        status, types, _ = self.call("GET", "/api/application-types")
+        status, types, _ = self.call("GET", "/api/application-types", headers=self.staff_headers())
         self.assertEqual(200, status, types)
         self.assertTrue(types, "Initialize the development application type with make db-update")
         return {"applicantPersonId": person_id, "applicationTypeId": types[0]["id"],
@@ -206,7 +322,8 @@ class PersonUserApiTests(unittest.TestCase):
         self.assertTrue(created["applicationDate"].endswith("Z"))
         self.assertEqual(created, self.call("GET", route)[1])
         self.assertTrue(any(item["id"] == created["id"] for item in self.call("GET", "/api/applications")[1]))
-        self.assertEqual(application_type, self.call("GET", f'/api/application-types/{application_type["id"]}')[1])
+        self.assertEqual(application_type, self.call("GET", f'/api/application-types/{application_type["id"]}',
+                                                    headers=self.staff_headers())[1])
 
         request["status"] = 3
         self.assertEqual(204, self.call("PUT", route, request)[0])
@@ -244,15 +361,79 @@ class PersonUserApiTests(unittest.TestCase):
             with self.subTest(method=method):
                 self.assert_problem(self.call(method, "/api/applications/2147483647",
                                               request if method == "PUT" else None), 404)
-        self.assert_problem(self.call("GET", "/api/application-types/2147483647"), 404)
+        self.assert_status_only(self.call("GET", "/api/application-types/2147483647", headers=self.staff_headers()), 404)
         self.assertEqual(404, self.call("GET", "/api/applications/invalid")[0])
+
+    def test_application_types_require_staff_and_reject_employee_edits(self):
+        self.assert_status_only(self.call("GET", "/api/application-types"), 401)
+        self.assert_status_only(self.call("GET", "/api/application-types/1"), 401)
+        status, types, _ = self.call("GET", "/api/application-types", headers=self.staff_headers())
+        self.assertEqual(200, status, types)
+        self.assertEqual(list(range(1, 8)), [item["id"] for item in types])
+        original = types[0]
+        update = {"title": "Unauthorized edit", "fees": 1}
+        self.assert_status_only(self.call("PUT", "/api/application-types/1", update), 401)
+        self.assert_status_only(self.call("PUT", "/api/application-types/1", update,
+                                          headers=self.staff_headers()), 403)
+        self.assertEqual(original, self.call("GET", "/api/application-types/1", headers=self.staff_headers())[1])
+        self.assertEqual(405, self.call("POST", "/api/application-types", update)[0])
+        self.assertEqual(405, self.call("DELETE", "/api/application-types/1")[0])
+
+    @unittest.skipUnless(os.environ.get("DVLD_TEST_ADMIN_USER") and os.environ.get("DVLD_TEST_ADMIN_PASSWORD"),
+                         "Set DVLD_TEST_ADMIN_USER and DVLD_TEST_ADMIN_PASSWORD for admin type-management checks")
+    def test_application_types_admin_update_preserves_paid_fees_and_validates_input(self):
+        status, tokens, _ = self.call("POST", "/api/auth/login",
+                                      {"userName": os.environ["DVLD_TEST_ADMIN_USER"],
+                                       "password": os.environ["DVLD_TEST_ADMIN_PASSWORD"]})
+        self.assertEqual(200, status, tokens)
+        auth = {"Authorization": "Bearer " + tokens["accessToken"]}
+        route = "/api/application-types/1"
+        status, original, _ = self.call("GET", route, headers=auth)
+        self.assertEqual(200, status, original)
+        self.addCleanup(self.restore_type, route, {"title": original["title"], "fees": original["fees"]}, auth)
+
+        _, person = self.person()
+        _, user = self.user(person["id"])
+        application_request, _ = self.application_body(person["id"], user["id"])
+        status, old_application, _ = self.call("POST", "/api/applications", application_request)
+        self.assertEqual(201, status, old_application)
+        self.addCleanup(self.cleanup_record, f'/api/applications/{old_application["id"]}')
+
+        update = {"title": "  Updated service title  ", "fees": 7.1234}
+        self.assertEqual(204, self.call("PUT", route, update, headers=auth)[0])
+        changed = self.call("GET", route, headers=auth)[1]
+        self.assertEqual("Updated service title", changed["title"])
+        self.assertEqual(update["fees"], changed["fees"])
+        self.assertEqual(old_application["paidFees"],
+                         self.call("GET", f'/api/applications/{old_application["id"]}')[1]["paidFees"])
+
+        _, other = self.person()
+        status, new_application, _ = self.call("POST", "/api/applications",
+                                               application_request | {"applicantPersonId": other["id"]})
+        self.assertEqual(201, status, new_application)
+        self.addCleanup(self.cleanup_record, f'/api/applications/{new_application["id"]}')
+        self.assertEqual(update["fees"], new_application["paidFees"])
+        for invalid in ({}, {"title": " "}, {"title": "a" * 151, "fees": 1},
+                        {"title": "Valid", "fees": None}, {"title": "Valid", "fees": -1},
+                        {"title": "Valid", "fees": 100000000}, {"title": "Valid", "fees": 1.00001}):
+            with self.subTest(invalid=invalid):
+                self.assert_status_only(self.call("PUT", route, invalid, headers=auth), 400)
+        self.assertEqual(changed, self.call("GET", route, headers=auth)[1])
+        self.assert_status_only(self.call("PUT", "/api/application-types/2147483647", update, headers=auth), 404)
+
+    def restore_type(self, route, body, headers):
+        status, response, _ = self.call("PUT", route, body, headers=headers)
+        self.assertEqual(204, status, response)
 
     def login(self, user):
         status, tokens, headers = self.call("POST", "/api/auth/login",
                                             {"userName": user["userName"], "password": user["password"]})
         self.assertEqual(200, status, tokens)
         self.assertIn("no-store", headers["Cache-Control"])
-        self.assertEqual("Bearer", tokens["tokenType"])
+        self.assertEqual({"accessToken", "refreshToken"}, set(tokens))
+        encoded = tokens["accessToken"].split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+        self.assertEqual("Employee", claims["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"])
         return tokens
 
     def test_auth_login_refresh_logout(self):
@@ -273,6 +454,7 @@ class PersonUserApiTests(unittest.TestCase):
 
         status, refreshed, _ = self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]})
         self.assertEqual(200, status, refreshed)
+        self.assertEqual({"accessToken", "refreshToken"}, set(refreshed))
         self.assertNotEqual(tokens["refreshToken"], refreshed["refreshToken"])
         self.assertNotEqual(tokens["accessToken"], refreshed["accessToken"])
         self.assert_problem(self.call("POST", "/api/auth/refresh", {"refreshToken": tokens["refreshToken"]}), 401)
@@ -357,6 +539,11 @@ class PersonUserApiTests(unittest.TestCase):
         for feature in ("people", "users", "applications"):
             self.assertTrue({"get", "post"}.issubset(swagger["paths"][f"/api/{feature}"]))
             self.assertTrue({"get", "put", "delete"}.issubset(swagger["paths"][f"/api/{feature}/{{id}}"]))
+        for route, operations in swagger["paths"].items():
+            for method, operation in operations.items():
+                if method in ("get", "post", "put", "delete", "patch"):
+                    with self.subTest(route=route, method=method):
+                        self.assertIn("500", operation["responses"])
 
 
 if __name__ == "__main__":

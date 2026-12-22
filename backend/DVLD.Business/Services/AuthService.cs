@@ -22,13 +22,20 @@ public class AuthService : IAuthService
 
     private readonly IUserRepository _users;
     private readonly IRefreshTokenRepository _refreshTokens;
+    private readonly IActivityLogRepository _activityLogs;
     private readonly JwtOptions _options;
     private readonly TimeProvider _timeProvider;
 
-    public AuthService(IUserRepository users, IRefreshTokenRepository refreshTokens, IOptions<JwtOptions> options, TimeProvider timeProvider)
+    public AuthService(
+        IUserRepository users,
+        IRefreshTokenRepository refreshTokens,
+        IActivityLogRepository activityLogs,
+        IOptions<JwtOptions> options,
+        TimeProvider timeProvider)
     {
         _users = users;
         _refreshTokens = refreshTokens;
+        _activityLogs = activityLogs;
         _options = options.Value;
         _timeProvider = timeProvider;
     }
@@ -41,16 +48,22 @@ public class AuthService : IAuthService
         }
 
         var user = await _users.GetByUserNameAsync(request.UserName.Trim(), cancellationToken);
-        
+
         var passwordMatches = BCrypt.Net.BCrypt.Verify(request.Password, user?.PasswordHash ?? DummyPasswordHash);
 
         if (user is null || !passwordMatches || !user.IsActive)
         {
+            if (user is not null)
+            {
+                await RecordActivityAsync("Authentication.LoginFailed", user.Id, cancellationToken);
+            }
+
             throw InvalidCredentials();
         }
 
         var (response, refreshToken) = CreateTokens(user);
         await _refreshTokens.AddAsync(refreshToken, cancellationToken);
+        await RecordActivityAsync("Authentication.Login", user.Id, cancellationToken);
         return response;
     }
 
@@ -82,6 +95,7 @@ public class AuthService : IAuthService
             throw InvalidRefreshToken();
         }
 
+        await RecordActivityAsync("Authentication.Refresh", user.Id, cancellationToken);
         return response;
     }
 
@@ -89,9 +103,32 @@ public class AuthService : IAuthService
     {
         if (IsValidRefreshTokenFormat(request.RefreshToken))
         {
-            await _refreshTokens.RevokeAsync(HashToken(request.RefreshToken),
-                _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+            var token = await _refreshTokens.GetByTokenHashAsync(
+                HashToken(request.RefreshToken),
+                cancellationToken);
+            await _refreshTokens.RevokeAsync(
+                HashToken(request.RefreshToken),
+                _timeProvider.GetUtcNow().UtcDateTime,
+                cancellationToken);
+            if (token is not null && !token.RevokedAt.HasValue)
+            {
+                await RecordActivityAsync("Authentication.Logout", token.UserId, cancellationToken);
+            }
         }
+    }
+
+    private async Task RecordActivityAsync(
+        string action,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        _activityLogs.AddActivity(new ActivityLog
+        {
+            UserId = userId,
+            Action = action,
+            OccurredAt = _timeProvider.GetUtcNow().UtcDateTime
+        });
+        await _activityLogs.SaveChangesAsync(cancellationToken);
     }
 
     private (AuthResponse Response, RefreshToken RefreshToken) CreateTokens(User user)
@@ -100,6 +137,7 @@ public class AuthService : IAuthService
         var accessExpiresAt = now.AddMinutes(_options.AccessTokenMinutes);
         var refreshExpiresAt = now.AddDays(_options.RefreshTokenDays);
         var rawRefreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        
         var accessToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,
@@ -108,6 +146,7 @@ public class AuthService : IAuthService
             {
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString(CultureInfo.InvariantCulture)),
                 new Claim(JwtRegisteredClaimNames.UniqueName, user.UserName),
+                new Claim(ClaimTypes.Role, user.Role.ToString()),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
             }),
             IssuedAt = now,
@@ -120,11 +159,7 @@ public class AuthService : IAuthService
         return (new AuthResponse
         {
             AccessToken = accessToken,
-            AccessTokenExpiresAt = accessExpiresAt,
-            RefreshToken = rawRefreshToken,
-            RefreshTokenExpiresAt = refreshExpiresAt,
-            UserId = user.Id,
-            UserName = user.UserName
+            RefreshToken = rawRefreshToken
         }, new RefreshToken
         {
             UserId = user.Id,

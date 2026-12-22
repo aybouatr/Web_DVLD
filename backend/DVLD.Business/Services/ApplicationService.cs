@@ -10,24 +10,52 @@ namespace DVLD.Business.Services;
 public class ApplicationService : IApplicationService
 {
     private readonly IApplicationRepository _applicationRepository;
+    private readonly IActivityLogRepository _activityLogRepository;
+    private readonly TimeProvider _timeProvider;
 
-    public ApplicationService(IApplicationRepository applicationRepository)
+    public ApplicationService(
+        IApplicationRepository applicationRepository,
+        IActivityLogRepository activityLogRepository,
+        TimeProvider timeProvider)
     {
         _applicationRepository = applicationRepository;
+        _activityLogRepository = activityLogRepository;
+        _timeProvider = timeProvider;
     }
 
-    public async Task<List<ApplicationResponse>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<List<ApplicationResponse>> GetAllAsync(
+        int? applicationNumber,
+        string? nationalNo,
+        ApplicationStatus? status,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
-        var applications = await _applicationRepository.GetAllAsync(cancellationToken);
+        if (status.HasValue && !Enum.IsDefined(status.Value))
+        {
+            throw new BusinessRuleException("The application status is invalid.");
+        }
+
+        var applications = await _applicationRepository.GetAllAsync(
+            applicationNumber,
+            string.IsNullOrWhiteSpace(nationalNo) ? null : nationalNo.Trim(),
+            status,
+            cancellationToken);
+        await RecordActivityAsync("Applications.List", null, actingUserId, cancellationToken);
         return applications.Select(ToResponse).ToList();
     }
 
-    public async Task<ApplicationResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<ApplicationResponse> GetByIdAsync(
+        int id,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
-        return ToResponse(await FindApplicationAsync(id, cancellationToken));
+        var application = await FindApplicationAsync(id, cancellationToken);
+        await RecordActivityAsync("Applications.View", id, actingUserId, cancellationToken);
+        return ToResponse(application);
     }
 
     public async Task<ApplicationResponse> CreateAsync(ApplicationRequest request,
+        int actingUserId,
         CancellationToken cancellationToken = default)
     {
         if (request.Status != ApplicationStatus.New)
@@ -35,7 +63,7 @@ public class ApplicationService : IApplicationService
             throw new BusinessRuleException("An application must start with status New (1).");
         }
 
-        var type = await ValidateBusinessRulesAsync(request, cancellationToken);
+        var type = await ValidateBusinessRulesAsync(request, null, cancellationToken);
         var now = GetDatabaseTimestamp();
         var application = new Application
         {
@@ -51,13 +79,18 @@ public class ApplicationService : IApplicationService
 
         _applicationRepository.Add(application);
         await _applicationRepository.SaveChangesAsync(cancellationToken);
+        await RecordActivityAsync("Applications.Create", application.Id, actingUserId, cancellationToken);
         return ToResponse(application);
     }
 
-    public async Task UpdateAsync(int id, ApplicationRequest request, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(
+        int id,
+        ApplicationRequest request,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var application = await FindApplicationAsync(id, cancellationToken);
-        var type = await ValidateBusinessRulesAsync(request, cancellationToken);
+        var type = await ValidateBusinessRulesAsync(request, id, cancellationToken);
 
         if (application.Status != request.Status)
         {
@@ -77,26 +110,18 @@ public class ApplicationService : IApplicationService
         application.Status = request.Status;
 
         await _applicationRepository.SaveChangesAsync(cancellationToken);
+        await RecordActivityAsync("Applications.Update", id, actingUserId, cancellationToken);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(
+        int id,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var application = await FindApplicationAsync(id, cancellationToken);
         _applicationRepository.Remove(application);
         await _applicationRepository.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task<List<ApplicationTypeResponse>> GetTypesAsync(CancellationToken cancellationToken = default)
-    {
-        var types = await _applicationRepository.GetTypesAsync(cancellationToken);
-        return types.Select(ToTypeResponse).ToList();
-    }
-
-    public async Task<ApplicationTypeResponse> GetTypeByIdAsync(int id, CancellationToken cancellationToken = default)
-    {
-        var type = await _applicationRepository.GetTypeByIdAsync(id, cancellationToken)
-            ?? throw new NotFoundException($"Application type with ID {id} was not found.");
-        return ToTypeResponse(type);
+        await RecordActivityAsync("Applications.Delete", id, actingUserId, cancellationToken);
     }
 
     private async Task<Application> FindApplicationAsync(int id, CancellationToken cancellationToken)
@@ -105,7 +130,9 @@ public class ApplicationService : IApplicationService
             ?? throw new NotFoundException($"Application with ID {id} was not found.");
     }
 
-    private async Task<ApplicationType> ValidateBusinessRulesAsync(ApplicationRequest request,
+    private async Task<ApplicationType> ValidateBusinessRulesAsync(
+        ApplicationRequest request,
+        int? excludedApplicationId,
         CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(request.Status))
@@ -126,12 +153,39 @@ public class ApplicationService : IApplicationService
             throw new BusinessRuleException("The selected application type has an invalid fee.");
         }
 
+        if (request.Status == ApplicationStatus.New
+            && await _applicationRepository.HasUnfinishedApplicationAsync(
+                request.ApplicantPersonId,
+                type.Id,
+                excludedApplicationId,
+                cancellationToken))
+        {
+            throw new ConflictException(
+                "The applicant already has an unfinished application of this type.");
+        }
+
         if (!await _applicationRepository.UserExistsAsync(request.CreatedByUserId, cancellationToken))
         {
             throw new BusinessRuleException("The selected creator user does not exist.");
         }
 
         return type;
+    }
+
+    private async Task RecordActivityAsync(
+        string action,
+        int? recordId,
+        int actingUserId,
+        CancellationToken cancellationToken)
+    {
+        _activityLogRepository.AddActivity(new ActivityLog
+        {
+            UserId = actingUserId,
+            Action = action,
+            RecordId = recordId,
+            OccurredAt = _timeProvider.GetUtcNow().UtcDateTime
+        });
+        await _activityLogRepository.SaveChangesAsync(cancellationToken);
     }
 
     private static DateTime GetDatabaseTimestamp()
@@ -151,13 +205,9 @@ public class ApplicationService : IApplicationService
         Status = application.Status,
         LastStatusDate = DateTime.SpecifyKind(application.LastStatusDate, DateTimeKind.Utc),
         PaidFees = application.PaidFees,
-        CreatedByUserId = application.CreatedByUserId
+        CreatedByUserId = application.CreatedByUserId,
+        RelatedApplicationId = application.RelatedApplicationId,
+        RelatedLicenseId = application.RelatedLicenseId
     };
 
-    private static ApplicationTypeResponse ToTypeResponse(ApplicationType type) => new()
-    {
-        Id = type.Id,
-        Title = type.Title,
-        Fees = type.Fees
-    };
 }

@@ -23,6 +23,10 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Application>
 
         builder.Property(application => application.CreatedByUserId)
             .HasColumnName("CreatedByUserID");
+        builder.Property(application => application.RelatedApplicationId)
+            .HasColumnName("RelatedApplicationID");
+        builder.Property(application => application.RelatedLicenseId)
+            .HasColumnName("RelatedLicenseID");
 
         builder.Property(application => application.Status)
             .HasColumnName("ApplicationStatus")
@@ -39,7 +43,7 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Application>
         builder.Property(application => application.PaidFees)
             .HasPrecision(12, 4);
 
-        builder.HasOne<Person>()
+        builder.HasOne(application => application.ApplicantPerson)
             .WithMany()
             .HasForeignKey(application => application.ApplicantPersonId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -52,6 +56,15 @@ public class ApplicationConfiguration : IEntityTypeConfiguration<Application>
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(application => application.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(application => application.RelatedApplication)
+            .WithMany(application => application.RelatedApplications)
+            .HasForeignKey(application => application.RelatedApplicationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(application => application.RelatedLicense)
+            .WithMany()
+            .HasForeignKey(application => application.RelatedLicenseId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

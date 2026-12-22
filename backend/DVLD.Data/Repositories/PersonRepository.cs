@@ -27,6 +27,13 @@ public class PersonRepository : IPersonRepository
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken); 
     }
 
+    public Task<Person?> GetByNationalNoAsync(string nationalNo, CancellationToken cancellationToken = default)
+    {
+        // Keep existing people tracked so adding a user does not insert them again.
+        return _context.People
+            .FirstOrDefaultAsync(p => p.NationalNO == nationalNo, cancellationToken);
+    }
+
     public Task<bool> NationalNoExistsAsync(
         string nationalNo,
         int? excludedPersonId = null,

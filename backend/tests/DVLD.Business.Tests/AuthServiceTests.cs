@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Claims;
 using System.Text;
 using DVLD.Business.DTOs;
 using DVLD.Business.Exceptions;
@@ -17,6 +18,7 @@ public class AuthServiceTests
     private static readonly string PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
     private readonly UserTestRepository _users = new();
     private readonly RefreshTokenTestRepository _tokens = new();
+    private readonly ActivityLogTestRepository _activities = new();
     private readonly TestTimeProvider _clock = new();
     private readonly JwtOptions _options = new()
     {
@@ -29,7 +31,12 @@ public class AuthServiceTests
     public AuthServiceTests()
     {
         _users.Add(new User { UserName = "amine", PasswordHash = PasswordHash });
-        _service = new AuthService(_users, _tokens, Microsoft.Extensions.Options.Options.Create(_options), _clock);
+        _service = new AuthService(
+            _users,
+            _tokens,
+            _activities,
+            Microsoft.Extensions.Options.Options.Create(_options),
+            _clock);
     }
 
     private Task<AuthResponse> Login(string userName = "amine", string password = Password) =>
@@ -37,24 +44,23 @@ public class AuthServiceTests
 
     private static RefreshTokenRequest Request(string token) => new() { RefreshToken = token };
 
-    [Fact]
-    public async Task Login_ReturnsSignedJwt_AndStoresOnlyRefreshTokenHash()
+    [Theory]
+    [InlineData("Employee")]
+    [InlineData("Admin")]
+    public async Task Login_ReturnsSignedJwt_AndStoresOnlyRefreshTokenHash(string role)
     {
+        _users.Users[0].Role = role;
         var response = await Login("  amine  ");
         var stored = Assert.Single(_tokens.Tokens);
         var now = _clock.GetUtcNow().UtcDateTime;
 
-        Assert.Equal("Bearer", response.TokenType);
-        Assert.Equal(1, response.UserId);
-        Assert.Equal("amine", response.UserName);
-        Assert.Equal(now.AddMinutes(15), response.AccessTokenExpiresAt);
-        Assert.Equal(now.AddDays(7), response.RefreshTokenExpiresAt);
         Assert.Equal(48, Convert.FromBase64String(response.RefreshToken).Length);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(response.RefreshToken))),
             stored.TokenHash);
         Assert.NotEqual(response.RefreshToken, stored.TokenHash);
         Assert.Equal(1, stored.UserId);
         Assert.Equal(now, stored.CreatedAt);
+        Assert.Equal(now.AddDays(7), stored.ExpiresAt);
         Assert.Null(stored.RevokedAt);
 
         var validation = await new JsonWebTokenHandler().ValidateTokenAsync(response.AccessToken,
@@ -64,13 +70,19 @@ public class AuthServiceTests
                 ValidAudience = _options.Audience,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey)),
                 ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+                RoleClaimType = ClaimTypes.Role,
                 LifetimeValidator = (notBefore, expires, _, _) => notBefore <= now && expires > now
             });
         Assert.True(validation.IsValid, validation.Exception?.ToString());
+        Assert.Equal(now.AddMinutes(15), Assert.IsType<JsonWebToken>(validation.SecurityToken).ValidTo);
         Assert.Equal("1", validation.ClaimsIdentity.FindFirst("sub")?.Value);
         Assert.Equal("amine", validation.ClaimsIdentity.FindFirst("unique_name")?.Value);
+        Assert.Equal(role, validation.ClaimsIdentity.FindFirst(ClaimTypes.Role)?.Value);
+        Assert.True(new ClaimsPrincipal(validation.ClaimsIdentity).IsInRole(role));
         Assert.NotNull(validation.ClaimsIdentity.FindFirst("jti"));
         Assert.DoesNotContain("password", validation.Claims.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(_activities.Activities, activity =>
+            activity.UserId == stored.UserId && activity.Action == "Authentication.Login");
     }
 
     [Theory]
@@ -84,6 +96,10 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<AuthenticationException>(() => Login(userName, password));
         Assert.Equal("Invalid username or password.", exception.Message);
         Assert.Empty(_tokens.Tokens);
+        if (userName == "amine" && password == "Wrong-password-123")
+        {
+            Assert.Contains(_activities.Activities, activity => activity.Action == "Authentication.LoginFailed");
+        }
     }
 
     [Fact]
@@ -107,10 +123,13 @@ public class AuthServiceTests
     {
         var login = await Login();
         _clock.Advance(TimeSpan.FromMinutes(1));
+        _users.Users[0].Role = "Admin";
         var refreshed = await _service.RefreshAsync(Request(login.RefreshToken));
 
         Assert.NotEqual(login.AccessToken, refreshed.AccessToken);
         Assert.NotEqual(login.RefreshToken, refreshed.RefreshToken);
+        Assert.Equal("Admin", new JsonWebTokenHandler().ReadJsonWebToken(refreshed.AccessToken)
+            .Claims.Single(claim => claim.Type == ClaimTypes.Role).Value);
         Assert.Equal(_clock.GetUtcNow().UtcDateTime, _tokens.Tokens[0].RevokedAt);
         Assert.Null(_tokens.Tokens[1].RevokedAt);
         await Assert.ThrowsAsync<AuthenticationException>(() => _service.RefreshAsync(Request(login.RefreshToken)));

@@ -37,6 +37,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(500)
             .IsRequired();
 
+        builder.Property(u => u.Role)
+            .HasMaxLength(20)
+            .HasDefaultValue("Employee")
+            .IsRequired();
+
         builder.HasOne(u => u.Person)
             .WithOne(p => p.User)
             .HasForeignKey<User>(u => u.PersonId)

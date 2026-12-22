@@ -25,6 +25,7 @@ CREATE TABLE "Users" (
     "PersonID" INTEGER NOT NULL,
     "UserName" VARCHAR(40) NOT NULL,
     "PasswordHash" VARCHAR(500) NOT NULL,
+    "Role" VARCHAR(20) NOT NULL DEFAULT 'Employee',
     "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
 
     CONSTRAINT "FK_Users_People_PersonID"
@@ -35,6 +36,15 @@ CREATE TABLE "Users" (
 
 CREATE UNIQUE INDEX "IX_Users_UserName"
 ON "Users" ("UserName");
+
+-- Keep historical actor IDs even after a user account is deleted.
+CREATE TABLE "ActivityLogs" (
+    "ActivityLogID" SERIAL PRIMARY KEY,
+    "UserID" INTEGER NOT NULL,
+    "Action" VARCHAR(100) NOT NULL,
+    "RecordID" INTEGER NULL,
+    "OccurredAt" TIMESTAMPTZ NOT NULL
+);
 
 CREATE TABLE "RefreshTokens" (
     id SERIAL PRIMARY KEY,

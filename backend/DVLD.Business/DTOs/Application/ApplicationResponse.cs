@@ -13,4 +13,6 @@ public class ApplicationResponse
     public DateTime LastStatusDate { get; init; }
     public decimal PaidFees { get; init; }
     public int CreatedByUserId { get; init; }
+    public int? RelatedApplicationId { get; init; }
+    public int? RelatedLicenseId { get; init; }
 }

@@ -14,6 +14,9 @@ internal sealed class PersonTestRepository : IPersonRepository
     public Task<Person?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
         Task.FromResult(People.SingleOrDefault(p => p.Id == id));
 
+    public Task<Person?> GetByNationalNoAsync(string nationalNo, CancellationToken cancellationToken = default) =>
+        Task.FromResult(People.SingleOrDefault(p => p.NationalNO == nationalNo));
+
     public Task<bool> NationalNoExistsAsync(string nationalNo, int? excludedPersonId = null,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(People.Any(p => p.NationalNO == nationalNo && p.Id != excludedPersonId));
@@ -63,4 +66,16 @@ internal sealed class UserTestRepository : IUserRepository
     public void Remove(User user) => Users.Remove(user);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(++SaveCount);
+}
+
+internal sealed class ActivityLogTestRepository : IActivityLogRepository
+{
+    public List<ActivityLog> Activities { get; } = new();
+
+    public void AddActivity(ActivityLog activity) => Activities.Add(activity);
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
+    public Task<int> SaveChangesAndRecordActivityAsync(
+        ActivityLog activity,
+        Func<int?> recordId,
+        CancellationToken cancellationToken = default) => Task.FromResult(1);
 }

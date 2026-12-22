@@ -88,17 +88,73 @@ public class PersonUserRepositoryTests : IClassFixture<PostgresFixture>
             Assert.NotNull(stored);
             Assert.Equal("Amine", stored.Person.FirstName);
             Assert.Equal(user.PersonId, stored.Person.Id);
+            Assert.Equal("Employee", stored.Role);
+            Assert.Equal("Employee", (await repository.GetByUserNameAsync(user.UserName))!.Role);
             var listed = Assert.Single((await repository.GetAllAsync()).Where(u => u.Id == user.Id));
             Assert.Equal("Bennani", listed.Person.LastName);
             Assert.False(await repository.UserNameExistsAsync(user.UserName, user.Id));
             Assert.False(await repository.PersonHasUserAsync(user.PersonId, user.Id));
             Assert.True(await repository.PersonHasUserAsync(user.PersonId));
             stored.IsActive = false;
+            stored.Role = "Admin";
             await repository.SaveChangesAsync();
         }
 
         await using var finalContext = _database.CreateContext();
-        Assert.False((await new UserRepository(finalContext).GetByIdAsync(user.Id))!.IsActive);
+        var updated = await new UserRepository(finalContext).GetByIdAsync(user.Id);
+        Assert.False(updated!.IsActive);
+        Assert.Equal("Admin", updated.Role);
+    }
+
+    [Fact]
+    public async Task AddingUserWithNewPerson_SavesBothInOneCall()
+    {
+        var user = User(Person());
+        await using (var context = _database.CreateContext())
+        {
+            var repository = new UserRepository(context);
+            repository.Add(user);
+            Assert.Equal(2, await repository.SaveChangesAsync());
+        }
+
+        await using var finalContext = _database.CreateContext();
+        var stored = await new UserRepository(finalContext).GetByIdAsync(user.Id);
+        Assert.NotNull(stored);
+        Assert.True(stored.PersonId > 0);
+        Assert.Equal(stored.PersonId, stored.Person.Id);
+        Assert.Equal(user.Person.NationalNO, stored.Person.NationalNO);
+        Assert.Equal(1, await finalContext.People.CountAsync(p => p.NationalNO == user.Person.NationalNO));
+    }
+
+    [Fact]
+    public async Task AddingUserWithPersonFoundByNationalNo_ReusesTrackedPerson()
+    {
+        var person = Person();
+        await using (var context = _database.CreateContext())
+        {
+            context.People.Add(person);
+            await context.SaveChangesAsync();
+        }
+
+        int userId;
+        await using (var context = _database.CreateContext())
+        {
+            var people = new PersonRepository(context);
+            var existing = await people.GetByNationalNoAsync(person.NationalNO);
+            Assert.NotNull(existing);
+            Assert.Equal(EntityState.Unchanged, context.Entry(existing).State);
+            Assert.Null(await people.GetByNationalNoAsync(Guid.NewGuid().ToString("N")));
+
+            var user = User(existing);
+            var users = new UserRepository(context);
+            users.Add(user);
+            Assert.Equal(1, await users.SaveChangesAsync());
+            userId = user.Id;
+        }
+
+        await using var finalContext = _database.CreateContext();
+        Assert.Equal(person.Id, (await new UserRepository(finalContext).GetByIdAsync(userId))!.PersonId);
+        Assert.Equal(1, await finalContext.People.CountAsync(p => p.NationalNO == person.NationalNO));
     }
 
     [Fact]
@@ -135,6 +191,10 @@ public class PersonUserRepositoryTests : IClassFixture<PostgresFixture>
         duplicateContext.Users.Add(duplicate);
         var exception = await Assert.ThrowsAsync<DbUpdateException>(() => duplicateContext.SaveChangesAsync());
         Assert.Equal("IX_Users_UserName", Assert.IsType<PostgresException>(exception.InnerException).ConstraintName);
+
+        // A failed user insert must also roll back the new person inserted in the same save.
+        await using var finalContext = _database.CreateContext();
+        Assert.False(await finalContext.People.AnyAsync(p => p.NationalNO == duplicate.Person.NationalNO));
     }
 
     [Fact]

@@ -3,12 +3,22 @@
 @userId = 2
 @applicationId = 1
 @applicationTypeId = 1
+@renewalApplicationId = 2
+@localApplicationNumber = 1
+@licenseClassId = 3
+@licenseNumber = 1
+@driverId = 1
+@testAppointmentId = 1
+@testId = 1
+@detentionId = 1
+@internationalLicenseId = 1
 @accessToken = paste-access-token-here
 @refreshToken = paste-latest-refresh-token-here
 
 # List people.
 GET {{DVLD.API_HostAddress}}/api/people
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 ###
 
@@ -16,10 +26,13 @@ Accept: application/json
 POST {{DVLD.API_HostAddress}}/api/people
 Content-Type: application/json
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "nationalNo": "MA-100001",
   "firstName": "Amine",
+  "secondName": "Mohamed",
+  "thirdName": "Ali",
   "lastName": "Bennani",
   "dateOfBirth": "1995-06-15",
   "address": "10 Example Street",
@@ -34,16 +47,20 @@ Accept: application/json
 
 GET {{DVLD.API_HostAddress}}/api/people/{{personId}}
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 ###
 
 # PUT replaces all editable fields; keep nationalNo unchanged or use a unique one.
 PUT {{DVLD.API_HostAddress}}/api/people/{{personId}}
 Content-Type: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "nationalNo": "MA-100001",
   "firstName": "Amine",
+  "secondName": "Mohamed",
+  "thirdName": "Ali",
   "lastName": "Bennani",
   "dateOfBirth": "1995-06-15",
   "address": "20 Updated Street",
@@ -58,6 +75,7 @@ Content-Type: application/json
 
 GET {{DVLD.API_HostAddress}}/api/users
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 ###
 
@@ -65,11 +83,13 @@ Accept: application/json
 POST {{DVLD.API_HostAddress}}/api/users
 Content-Type: application/json
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "personId": {{personId}},
   "userName": "amine",
   "password": "Example-password-123",
+  "role": "Employee",
   "isActive": true
 }
 
@@ -78,12 +98,31 @@ Accept: application/json
 # Set userId to the ID returned by POST.
 GET {{DVLD.API_HostAddress}}/api/users/{{userId}}
 Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 ###
 
-# List application types and their configured fees.
+# List application types and their configured fees. Login as Admin or Employee.
 GET {{DVLD.API_HostAddress}}/api/application-types
 Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/application-types/{{applicationTypeId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Admin only. Updating the type fee preserves amounts paid on older applications.
+PUT {{DVLD.API_HostAddress}}/api/application-types/{{applicationTypeId}}
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "title": "New local driving license",
+  "fees": 5
+}
 
 ###
 
@@ -129,7 +168,363 @@ DELETE {{DVLD.API_HostAddress}}/api/applications/{{applicationId}}
 
 ###
 
-# Login after creating an active user. Copy both tokens from the response.
+# Search local-license applications by applicant national number and status.
+GET {{DVLD.API_HostAddress}}/api/local-license-applications?nationalNo=MA-100001&status=1
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Create a first local-license application. Copy its applicationNumber into the variable above.
+POST {{DVLD.API_HostAddress}}/api/local-license-applications
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "applicantPersonId": {{personId}},
+  "licenseClassId": {{licenseClassId}}
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/local-license-applications/{{localApplicationNumber}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Update applicant/class while the application is New.
+PUT {{DVLD.API_HostAddress}}/api/local-license-applications/{{localApplicationNumber}}
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "applicantPersonId": {{personId}},
+  "licenseClassId": {{licenseClassId}}
+}
+
+###
+
+# List the seven fixed license classes.
+GET {{DVLD.API_HostAddress}}/api/license-classes
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/license-classes/{{licenseClassId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Admin only. Update the configurable values for a fixed class.
+PUT {{DVLD.API_HostAddress}}/api/license-classes/{{licenseClassId}}
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "minimumAllowedAge": 18,
+  "validityYears": 10,
+  "fees": 20
+}
+
+###
+
+# Test types are fixed: 1=vision, 2=theory, 3=practical. Vision and theory
+# default to the documented fees ($10 and $20); practical fees are per class
+# and must be configured by an administrator before practical appointments.
+GET {{DVLD.API_HostAddress}}/api/test-types
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/test-types/3
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Admin only. Update a vision or theory fee.
+PUT {{DVLD.API_HostAddress}}/api/test-types/1/fees
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "fees": 10
+}
+
+###
+
+# Admin only. Example amount only; replace with the approved fee for this class.
+PUT {{DVLD.API_HostAddress}}/api/test-types/3/license-classes/{{licenseClassId}}/fee
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "fees": 42
+}
+
+###
+
+# List appointments or filter by application, national number, type, or lock state.
+GET {{DVLD.API_HostAddress}}/api/test-appointments?applicationNumber={{localApplicationNumber}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Book an eligible next test. Change testTypeId to 2 or 3 after its prerequisite
+# has passed. Copy the returned id into testAppointmentId.
+POST {{DVLD.API_HostAddress}}/api/test-appointments
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "applicationNumber": {{localApplicationNumber}},
+  "testTypeId": 1,
+  "appointmentDate": "2030-01-02T09:00:00Z"
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/test-appointments/{{testAppointmentId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Record the result after the appointment. For theory tests, include score 0-100.
+POST {{DVLD.API_HostAddress}}/api/tests
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "testAppointmentId": {{testAppointmentId}},
+  "result": true,
+  "score": null,
+  "notes": null
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/tests?nationalNo=MA-100001
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/tests/{{testId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Find a person's licenses using their national number.
+GET {{DVLD.API_HostAddress}}/api/licenses?nationalNo=MA-100001
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/licenses/{{licenseNumber}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Only an expired license can start renewal. The old license must be surrendered.
+# Copy the returned application ID to renewalApplicationId.
+POST {{DVLD.API_HostAddress}}/api/licenses/{{licenseNumber}}/renewal-applications
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "licenseSurrendered": true
+}
+
+###
+
+# Book and pass vision test type 1 for renewalApplicationId before issuing.
+POST {{DVLD.API_HostAddress}}/api/licenses/renewals/{{renewalApplicationId}}/issue
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "notes": null
+}
+
+###
+
+# Lost replacements are blocked while the license is detained.
+POST {{DVLD.API_HostAddress}}/api/licenses/{{licenseNumber}}/replacement
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "reason": "Lost",
+  "licenseSurrendered": false,
+  "notes": null
+}
+
+###
+
+# Damaged replacements require surrender of the old license.
+POST {{DVLD.API_HostAddress}}/api/licenses/{{licenseNumber}}/replacement
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "reason": "Damaged",
+  "licenseSurrendered": true,
+  "notes": null
+}
+
+###
+
+# Admin only. Filter activity history by actor, action, record, or UTC date range.
+GET {{DVLD.API_HostAddress}}/api/activity-history?userId={{userId}}&from=2030-01-01T00:00:00Z&to=2030-01-31T23:59:59Z
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# List drivers or filter by a person's national number. Login as Admin or Employee.
+GET {{DVLD.API_HostAddress}}/api/drivers?nationalNo=MA-100001
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/drivers/{{driverId}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Unknown driver IDs return 404.
+GET {{DVLD.API_HostAddress}}/api/drivers/999999
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Issue only after the application has passed test type IDs 1 (vision), 2 (theory),
+# and 3 (practical), in order. This completes the application.
+POST {{DVLD.API_HostAddress}}/api/licenses/issue/{{localApplicationNumber}}
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "notes": null
+}
+
+###
+
+# Read international-license validity. It is unset until an administrator configures it.
+GET {{DVLD.API_HostAddress}}/api/international-licenses/settings
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Admin only. Example value; choose the approved validity (no default is seeded).
+PUT {{DVLD.API_HostAddress}}/api/international-licenses/settings
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "validityYears": 1
+}
+
+###
+
+# Requires an active, unexpired, non-detained class 3 domestic license.
+POST {{DVLD.API_HostAddress}}/api/international-licenses
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "licenseId": {{licenseNumber}}
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/international-licenses?nationalNo=MA-100001
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/international-licenses/{{internationalLicenseId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+PATCH {{DVLD.API_HostAddress}}/api/international-licenses/{{internationalLicenseId}}/cancel
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Detain a current active domestic license. Release creates the paid application
+# and records the release date and acting user.
+POST {{DVLD.API_HostAddress}}/api/detentions
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "licenseId": {{licenseNumber}},
+  "fineFees": 100,
+  "reason": "Example detention reason"
+}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/detentions?licenseId={{licenseNumber}}&isReleased=false
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{DVLD.API_HostAddress}}/api/detentions/{{detentionId}}
+Authorization: Bearer {{accessToken}}
+
+###
+
+POST {{DVLD.API_HostAddress}}/api/detentions/{{detentionId}}/release
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Alternative flow: use only for a still-new application that will not be issued.
+# Cancellation preserves the application and its audit history.
+PATCH {{DVLD.API_HostAddress}}/api/local-license-applications/{{localApplicationNumber}}/cancel
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Register person and user details in one request. A matching nationalNo reuses
+# the existing person without changing their details. Each person gets one account.
+POST {{DVLD.API_HostAddress}}/api/auth/register
+Content-Type: application/json
+Accept: application/json
+
+{
+  "userName": "sara",
+  "password": "Example-password-123",
+  "isActive": true,
+  "person": {
+    "nationalNo": "MA-100002",
+    "firstName": "Sara",
+    "secondName": "Amine",
+    "thirdName": "Yassine",
+    "lastName": "Bennani",
+    "dateOfBirth": "1996-07-16",
+    "address": "10 Example Street",
+    "gender": false,
+    "email": "sara@example.test",
+    "phone": "0698765432",
+    "nationalityCountryId": 1,
+    "imagePath": null
+  }
+}
+
+###
+
+# Login after creating or registering an active user. Copy both tokens from the response.
 POST {{DVLD.API_HostAddress}}/api/auth/login
 Content-Type: application/json
 
@@ -168,19 +563,23 @@ Content-Type: application/json
 # PUT replaces all editable fields, including the password.
 PUT {{DVLD.API_HostAddress}}/api/users/{{userId}}
 Content-Type: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "personId": {{personId}},
   "userName": "amine",
   "password": "Updated-password-123",
+  "role": "Employee",
   "isActive": false
 }
 
 ###
 
 DELETE {{DVLD.API_HostAddress}}/api/users/{{userId}}
+Authorization: Bearer {{accessToken}}
 
 ###
 
 # Delete the person after deleting its user account.
 DELETE {{DVLD.API_HostAddress}}/api/people/{{personId}}
+Authorization: Bearer {{accessToken}}

@@ -2,6 +2,7 @@ using DVLD.Business.DTOs;
 using DVLD.Business.Exceptions;
 using DVLD.Business.Interfaces;
 using DVLD.Business.Mappings;
+using DVLD.Business.Validation;
 using DVLD.Data.Entities;
 using DVLD.Data.Repositories; 
 
@@ -10,54 +11,81 @@ namespace DVLD.Business.Services;
 public class PersonService : IPersonService
 {
     private readonly IPersonRepository _personRepository;
+    private readonly IActivityLogRepository _activityLogRepository;
+    private readonly TimeProvider _timeProvider;
 
-    public PersonService(IPersonRepository personRepository)
+    public PersonService(
+        IPersonRepository personRepository,
+        IActivityLogRepository activityLogRepository,
+        TimeProvider timeProvider)
     {
         _personRepository = personRepository;
+        _activityLogRepository = activityLogRepository;
+        _timeProvider = timeProvider;
     }
 
-    public async Task<PersonResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<PersonResponse> GetByIdAsync(
+        int id,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
+        await RecordActivityAsync("People.View", id, actingUserId, cancellationToken);
         return person.ToResponse();
     }
 
-    public async Task<List<PersonResponse>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<List<PersonResponse>> GetAllAsync(
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var people = await _personRepository.GetAllAsync(cancellationToken);
+        await RecordActivityAsync("People.List", null, actingUserId, cancellationToken);
         return people.Select(person => person.ToResponse()).ToList();
     }
 
-    public async Task<PersonResponse> CreateAsync(PersonRequest request, CancellationToken cancellationToken = default)
+    public async Task<PersonResponse> CreateAsync(
+        PersonRequest request,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
-        await ValidateBusinessRulesAsync(request, null, cancellationToken);
+        await PersonRequestValidator.ValidateAsync(request, _personRepository, null, cancellationToken);
 
         var person = new Person();
-        ApplyRequest(person, request);
+        person.ApplyRequest(request);
 
         _personRepository.Add(person);
         await _personRepository.SaveChangesAsync(cancellationToken);
+        await RecordActivityAsync("People.Create", person.Id, actingUserId, cancellationToken);
 
         return person.ToResponse();
     }
 
-    public async Task UpdateAsync(int id, PersonRequest request, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(
+        int id,
+        PersonRequest request,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
-        await ValidateBusinessRulesAsync(request, id, cancellationToken);
+        await PersonRequestValidator.ValidateAsync(request, _personRepository, id, cancellationToken);
 
         // The repository loaded a tracked entity. EF detects these changes on save.
-        ApplyRequest(person, request);
+        person.ApplyRequest(request);
         await _personRepository.SaveChangesAsync(cancellationToken);
+        await RecordActivityAsync("People.Update", id, actingUserId, cancellationToken);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(
+        int id,
+        int actingUserId,
+        CancellationToken cancellationToken = default)
     {
         var person = await FindPersonAsync(id, cancellationToken);
 
         _personRepository.Remove(person);
 
         await _personRepository.SaveChangesAsync(cancellationToken);
+        await RecordActivityAsync("People.Delete", id, actingUserId, cancellationToken);
     }
 
     private async Task<Person> FindPersonAsync(int id, CancellationToken cancellationToken)
@@ -66,39 +94,19 @@ public class PersonService : IPersonService
             ?? throw new NotFoundException($"Person with ID {id} was not found."); 
     }
 
-    private async Task ValidateBusinessRulesAsync(PersonRequest request, int? excludedPersonId, CancellationToken cancellationToken)
+    private async Task RecordActivityAsync(
+        string action,
+        int? recordId,
+        int actingUserId,
+        CancellationToken cancellationToken)
     {
-        // DTO attributes validate the fields before the API calls this service.
-        if (request.DateOfBirth == DateOnly.MinValue ||
-            request.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
+        _activityLogRepository.AddActivity(new ActivityLog
         {
-            throw new BusinessRuleException("Date of birth must be a valid date that is not in the future.");
-        }
-
-        if (await _personRepository.NationalNoExistsAsync(request.NationalNo.Trim(), excludedPersonId, cancellationToken))
-        {
-            throw new ConflictException("A person with this national number already exists.");
-        }
-
-        if (!await _personRepository.CountryExistsAsync(request.NationalityCountryId, cancellationToken))
-        {
-            throw new BusinessRuleException("The selected nationality country does not exist.");
-        }
+            UserId = actingUserId,
+            Action = action,
+            RecordId = recordId,
+            OccurredAt = _timeProvider.GetUtcNow().UtcDateTime
+        });
+        await _activityLogRepository.SaveChangesAsync(cancellationToken);
     }
-
-    private static void ApplyRequest(Person person, PersonRequest request)
-    {
-        person.NationalNO = request.NationalNo.Trim();
-        person.FirstName = request.FirstName.Trim();
-        person.LastName = request.LastName.Trim();
-        // PostgreSQL's existing timestamp column represents a date without a time zone.
-        person.DateOfBirth = request.DateOfBirth!.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        person.Address = request.Address.Trim();
-        person.Gender = request.Gender!.Value;
-        person.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-        person.Phone = request.Phone.Trim();
-        person.FK_NationalityCountry = request.NationalityCountryId;
-        person.ImagePath = string.IsNullOrWhiteSpace(request.ImagePath) ? null : request.ImagePath.Trim();
-    }
-
 }

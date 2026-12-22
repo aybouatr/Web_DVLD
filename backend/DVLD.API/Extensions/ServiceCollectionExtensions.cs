@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using DVLD.API.Swagger;
 using DVLD.Business.Interfaces;
@@ -23,12 +24,37 @@ public static class ServiceCollectionExtensions
 
         services.AddDbContext<DvldDbContext>(options => options.UseNpgsql(connectionString));
 
+        services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
+        services.AddScoped<IActivityLogQueryRepository, ActivityLogRepository>();
+        services.AddScoped<IActivityHistoryService, ActivityHistoryService>();
         services.AddScoped<IPersonRepository, PersonRepository>();
         services.AddScoped<IPersonService, PersonService>();
+        services.AddScoped<IPersonDocumentRepository, PersonDocumentRepository>();
+        services.AddScoped<IPersonDocumentService, PersonDocumentService>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<IApplicationService, ApplicationService>();
+        services.AddScoped<IApplicationTypeRepository, ApplicationTypeRepository>();
+        services.AddScoped<IApplicationTypeService, ApplicationTypeService>();
+        services.AddScoped<ILocalLicenseApplicationRepository, LocalLicenseApplicationRepository>();
+        services.AddScoped<ILocalLicenseApplicationService, LocalLicenseApplicationService>();
+        services.AddScoped<ILicenseRepository, LicenseRepository>();
+        services.AddScoped<ILicenseService, LicenseService>();
+        services.AddScoped<IDriverRepository, DriverRepository>();
+        services.AddScoped<IDriverService, DriverService>();
+        services.AddScoped<ILicenseClassRepository, LicenseClassRepository>();
+        services.AddScoped<ILicenseClassService, LicenseClassService>();
+        services.AddScoped<ITestTypeRepository, TestTypeRepository>();
+        services.AddScoped<ITestTypeService, TestTypeService>();
+        services.AddScoped<ITestAppointmentRepository, TestAppointmentRepository>();
+        services.AddScoped<ITestAppointmentService, TestAppointmentService>();
+        services.AddScoped<ITestRepository, TestRepository>();
+        services.AddScoped<ITestService, TestService>();
+        services.AddScoped<IDetentionRepository, DetentionRepository>();
+        services.AddScoped<IDetentionService, DetentionService>();
+        services.AddScoped<IInternationalLicenseRepository, InternationalLicenseRepository>();
+        services.AddScoped<IInternationalLicenseService, InternationalLicenseService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton(TimeProvider.System);
@@ -60,6 +86,7 @@ public static class ServiceCollectionExtensions
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
                     ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                     NameClaimType = "unique_name",
+                    RoleClaimType = ClaimTypes.Role,
                     ClockSkew = TimeSpan.Zero
                 };
                 bearer.Events = new JwtBearerEvents

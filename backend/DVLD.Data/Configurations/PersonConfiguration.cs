@@ -29,6 +29,16 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(p => p.SecondName)
+            .HasMaxLength(20)
+            .HasDefaultValue(string.Empty)
+            .IsRequired();
+
+        builder.Property(p => p.ThirdName)
+            .HasMaxLength(20)
+            .HasDefaultValue(string.Empty)
+            .IsRequired();
+
         builder.Property(p => p.LastName)
             .HasMaxLength(20)
             .IsRequired();
@@ -66,6 +76,11 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.HasOne(p => p.NationalityCountry)
             .WithMany()
             .HasForeignKey(p => p.FK_NationalityCountry)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(person => person.Documents)
+            .WithOne(document => document.Person)
+            .HasForeignKey(document => document.PersonId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

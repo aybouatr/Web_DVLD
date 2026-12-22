@@ -1,12 +1,18 @@
 using DVLD.API.Extensions;
-using DVLD.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
+        context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
+    };
+});
 builder.Services.AddDvldServices(builder.Configuration);
 builder.Services.AddCors(options =>
 {
@@ -20,8 +26,6 @@ builder.Services.AddCors(options =>
 builder.Services.AddDvldSwagger();
 
 var app = builder.Build();
-
-app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -40,7 +44,20 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", IResult (ILogger<Program> logger) =>
+    {
+        try
+        {
+            return Results.Ok(new { status = "ok" });
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to execute the health endpoint.");
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: "Server error", detail: "An unexpected error occurred. Please try again later.");
+        }
+    })
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
 app.MapControllers();
 
 app.Run();

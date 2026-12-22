@@ -57,8 +57,9 @@ public class ApplicationRepositoryTests : IClassFixture<PostgresFixture>
             Assert.Equal(application.ApplicationDate, stored.ApplicationDate);
             Assert.Equal(DateTimeKind.Unspecified, stored.ApplicationDate.Kind);
             Assert.Equal(ApplicationStatus.New, stored.Status);
-            Assert.Contains(await repository.GetAllAsync(), item => item.Id == application.Id);
-            Assert.Contains(await repository.GetTypesAsync(), type => type.Id == application.ApplicationTypeId);
+            Assert.Contains(await repository.GetAllAsync(null, null, null), item => item.Id == application.Id);
+            Assert.Contains(await new ApplicationTypeRepository(context).GetAllAsync(),
+                type => type.Id == application.ApplicationTypeId);
             Assert.True(await repository.PersonExistsAsync(application.ApplicantPersonId));
             Assert.True(await repository.UserExistsAsync(application.CreatedByUserId));
 
