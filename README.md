@@ -203,7 +203,9 @@ Docker runs them in that order when PostgreSQL initializes an empty data
 directory. This is a fresh-database setup only: it does not migrate an existing
 database, and changing the scripts does not affect a database volume that has
 already been initialized. Back up existing data before creating a new database;
-the API performs no schema changes at startup.
+the API performs no schema changes at startup. `make down` stops Docker services
+while preserving the database volume. `make fclean` also removes Docker volumes
+and permanently deletes their data.
 
 Use an existing Admin account and log in again after a database role change.
 HTTP examples are in `backend/DVLD.API/DVLD.API.http`. Optional admin HTTP tests
